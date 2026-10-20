@@ -1,6 +1,6 @@
 bin/
 obj/
-data/
+/data/
 *.user
 .vs/
 .idea/
