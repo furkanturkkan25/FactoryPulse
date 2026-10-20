@@ -4,6 +4,23 @@ Bir dolum hattını simüle eden; makine verilerini toplayan, alarm üreten ve k
 
 > Oskon tarzı endüstriyel yazılım projeleri için portföy projesi: PLC/SCADA mantığı + C#/.NET + SQL + alarm yönetimi.
 
+## 🖥️ Masaüstü Uygulaması (önerilen kullanım)
+
+Artık birincil arayüz **tarayıcı değil, masaüstü uygulaması** (Avalonia). Sunucu/tarayıcı gerekmez: uygulama açılınca içindeki simülatör otomatik çalışır, her saniye ölçüm üretir, alarmları kaydeder.
+
+**Açmak için (en kolay):** Finder'da **`FactoryPulse.Desktop.command`** dosyasına çift tıklayın. İlk seferde uygulama derlenir (1–2 dk), sonra `publish/FactoryPulse.app` açılır. Sonraki açılışlar doğrudan `.app` dosyasından da olur.
+
+Ekranlar, sade dille:
+
+| Sayfa | Ne işe yarıyor? |
+|---|---|
+| **Genel Bakış** | Hat çalışıyor mu/durdu mu/arıza mı — büyük renkli durum + sıcaklık, basınç, hız, üretilen, fire, aktif alarm kartları ve sıcaklık grafiği. Saniyede bir yenilenir. |
+| **Alarmlar** | Sınır aşılınca düşen uyarılar. Sorunu giderince **Onayla** düğmesine basın; kim/ne zaman onayladı kaydedilir. |
+| **Raporlar** | Verimlilik puanı (OEE) ve bileşenleri, bugün üretilen/hatalı şişe sayıları. |
+| **Ayarlar ve Bilgi** | Uygulama nasıl çalışıyor, hat nasıl durdurulup başlatılır, veriler hangi dosyada saklanıyor. |
+
+Veriler, web sürümüyle ortak olan `data/factorypulse.db` (SQLite) dosyasına yazılır. Geliştiriciler için: `dotnet run --project src/FactoryPulse.Desktop`.
+
 ## Şu an ne çalışıyor? (Faz 0 + 1 + 2 + 3)
 
 - ✅ Katmanlı çözüm: `Core` / `Simulator` / `Collector` / `Infrastructure` / `Api` / `Web`
@@ -20,7 +37,9 @@ Bir dolum hattını simüle eden; makine verilerini toplayan, alarm üreten ve k
 - ✅ **Günlük üretim raporu** + CSV export (`/api/reports/daily/export.csv`)
 - ✅ **Raporlar sayfası** (`/reports`): OEE göstergesi, bileşen barları, Pareto, duruş formu, günlük özet
 
-## Çalıştırma
+## Çalıştırma (web sürümü — ikincil)
+
+> Not: Web sürümü artık ikincil/referans amaçlı. Günlük kullanım için yukarıdaki masaüstü uygulamasını açın.
 
 Gereksinim: .NET 10 SDK
 

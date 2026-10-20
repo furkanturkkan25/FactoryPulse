@@ -10,6 +10,7 @@
 
 <header class="dash-head">
     <div>
+        <div class="eyebrow">Canlı Üretim İzleme · MES</div>
         <h1>Dolum Hattı 1 <span class="muted">LINE01</span></h1>
         <p class="muted">
             @if (_hubConnected)
@@ -25,7 +26,7 @@
     <div style="display:flex; align-items:center; gap:14px;">
         @if (Api.Auth.IsAuthenticated)
         {
-            <span class="user-chip">👤 <b>@Api.Auth.Username</b> (@Api.Auth.Role)</span>
+            <span class="user-chip"><span class="user-avatar">@(Api.Auth.Username?.Substring(0, 1).ToUpperInvariant())</span> <b>@Api.Auth.Username</b> (@Api.Auth.Role)</span>
         }
         else
         {

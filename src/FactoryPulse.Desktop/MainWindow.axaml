@@ -1,0 +1,253 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="FactoryPulse.Desktop.MainWindow"
+        Title="FactoryPulse — Üretim İzleme"
+        Width="1240" Height="780" MinWidth="980" MinHeight="640"
+        Background="#0B0F0C">
+
+    <Window.Styles>
+        <Style Selector="Border.card">
+            <Setter Property="Background" Value="#141A16" />
+            <Setter Property="BorderBrush" Value="#263329" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="14" />
+            <Setter Property="Padding" Value="18" />
+        </Style>
+        <Style Selector="TextBlock.kpiTitle">
+            <Setter Property="Foreground" Value="#93A495" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="Bold" />
+        </Style>
+        <Style Selector="TextBlock.kpiValue">
+            <Setter Property="Foreground" Value="#EDF4EE" />
+            <Setter Property="FontSize" Value="34" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Margin" Value="0,6,0,0" />
+        </Style>
+        <Style Selector="TextBlock.kpiUnit">
+            <Setter Property="Foreground" Value="#93A495" />
+            <Setter Property="FontSize" Value="13" />
+        </Style>
+        <Style Selector="Button.nav">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="#A9BCAE" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="Padding" Value="16,12" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="12,3" />
+        </Style>
+        <Style Selector="Button.nav:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#1B241E" />
+        </Style>
+        <Style Selector="Button.navActive">
+            <Setter Property="Background" Value="#123B2E" />
+            <Setter Property="Foreground" Value="#EAFFF8" />
+        </Style>
+        <Style Selector="Button.navActive:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#174534" />
+        </Style>
+        <Style Selector="TextBlock.pageTitle">
+            <Setter Property="Foreground" Value="#EDF4EE" />
+            <Setter Property="FontSize" Value="24" />
+            <Setter Property="FontWeight" Value="Bold" />
+        </Style>
+        <Style Selector="TextBlock.hint">
+            <Setter Property="Foreground" Value="#93A495" />
+            <Setter Property="FontSize" Value="13.5" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style Selector="ProgressBar.oeeBar">
+            <Setter Property="Height" Value="16" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Background" Value="#0A0F0B" />
+            <Setter Property="Foreground" Value="#2DD4BF" />
+        </Style>
+    </Window.Styles>
+
+    <Grid ColumnDefinitions="248,*">
+        <!-- ===== Sol menü ===== -->
+        <Border Grid.Column="0" Background="#0D120E" BorderBrush="#263329" BorderThickness="0,0,1,0">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Top" Margin="20,22,20,8">
+                    <TextBlock Text="FactoryPulse" FontSize="24" FontWeight="Bold" Foreground="#EDF4EE" />
+                    <TextBlock Text="ÜRETİM İZLEME" FontSize="10.5" Foreground="#2DD4BF" FontWeight="Bold" Margin="0,3,0,0" />
+                    <TextBlock Text="Dolum Hattı 1 (LINE01)" Foreground="#93A495" FontSize="12.5" Margin="0,10,0,0" />
+                </StackPanel>
+
+                <Border DockPanel.Dock="Bottom" Margin="12" Padding="14" CornerRadius="12"
+                        Background="#111713" BorderBrush="#263329" BorderThickness="1">
+                    <StackPanel Spacing="3">
+                        <TextBlock x:Name="MiniStatusText" Text="Hat: başlatılıyor…" Foreground="#EDF4EE" FontWeight="SemiBold" FontSize="13" />
+                        <TextBlock Text="Veriler bu bilgisayara kaydediliyor; internet gerekmez."
+                                   Foreground="#93A495" FontSize="11.5" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+
+                <StackPanel Margin="0,14,0,0">
+                    <TextBlock Text="MENÜ" Foreground="#5F7266" FontSize="10.5" FontWeight="Bold" Margin="28,0,0,6" />
+                    <Button x:Name="NavOverview" Classes="nav navActive" Content="🏠  Genel Bakış" Click="Nav_Click" Tag="overview" />
+                    <Button x:Name="NavAlarms" Classes="nav" Content="🔔  Alarmlar" Click="Nav_Click" Tag="alarms" />
+                    <Button x:Name="NavReports" Classes="nav" Content="📊  Raporlar" Click="Nav_Click" Tag="reports" />
+                    <Button x:Name="NavSettings" Classes="nav" Content="⚙  Ayarlar ve Bilgi" Click="Nav_Click" Tag="settings" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- ===== Sağ alan ===== -->
+        <Grid Grid.Column="1" RowDefinitions="64,*">
+            <!-- Üst bar -->
+            <Border Grid.Row="0" Background="#0D120E" BorderBrush="#263329" BorderThickness="0,0,0,1">
+                <Grid ColumnDefinitions="*,Auto" Margin="22,0">
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock x:Name="PageTitleText" Text="Genel Bakış" FontSize="17" FontWeight="Bold" Foreground="#EDF4EE" />
+                        <TextBlock x:Name="PageSubText" Text="Hattın şu anki durumu, saniye saniye güncellenir." FontSize="12" Foreground="#93A495" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                        <TextBlock x:Name="ClockText" FontSize="15" Foreground="#93A495" VerticalAlignment="Center" />
+                        <Border x:Name="HeaderStatusPill" CornerRadius="10" Padding="14,7" Background="#1B241E" BorderBrush="#263329" BorderThickness="1">
+                            <TextBlock x:Name="HeaderStatusText" Text="BAŞLATILIYOR" FontWeight="Bold" FontSize="13.5" Foreground="#EDF4EE" />
+                        </Border>
+                        <Button x:Name="StartStopButton" Content="⏸  Hattı Durdur" Click="StartStop_Click"
+                                Background="#F2B544" Foreground="#231a04" FontWeight="Bold" Padding="16,9" CornerRadius="10" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Sayfalar -->
+            <ScrollViewer Grid.Row="1" Padding="22">
+                <Panel>
+
+                    <!-- ===== GENEL BAKIŞ ===== -->
+                    <StackPanel x:Name="PageOverview" Spacing="14">
+                        <Border Classes="card">
+                            <Grid ColumnDefinitions="Auto,*">
+                                <TextBlock x:Name="StatusBigText" Text="Başlatılıyor…" FontSize="30" FontWeight="Bold" Foreground="#EDF4EE" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" x:Name="StatusExplainText" TextWrapping="Wrap" VerticalAlignment="Center" Margin="22,0,0,0"
+                                           Foreground="#93A495" FontSize="14"
+                                           Text="Uygulama açıldığında üretim hattı otomatik çalışmaya başlar. Yukarıdaki Durdur düğmesiyle istediğiniz an durdurabilirsiniz." />
+                            </Grid>
+                        </Border>
+
+                        <Grid ColumnDefinitions="*,*,*" RowDefinitions="Auto,Auto">
+                            <Border Classes="card" Grid.Row="0" Grid.Column="0" Margin="0,0,7,14">
+                                <StackPanel><TextBlock Classes="kpiTitle" Text="🌡 SICAKLIK" /><TextBlock x:Name="KpiTemp" Classes="kpiValue" Text="—" /><TextBlock Classes="kpiUnit" Text="derece (°C) · normal: 90 altı" /></StackPanel>
+                            </Border>
+                            <Border Classes="card" Grid.Row="0" Grid.Column="1" Margin="7,0,7,14">
+                                <StackPanel><TextBlock Classes="kpiTitle" Text="🎚 BASINÇ" /><TextBlock x:Name="KpiPressure" Classes="kpiValue" Text="—" /><TextBlock Classes="kpiUnit" Text="bar · normal: 2,5 – 7,5" /></StackPanel>
+                            </Border>
+                            <Border Classes="card" Grid.Row="0" Grid.Column="2" Margin="7,0,0,14">
+                                <StackPanel><TextBlock Classes="kpiTitle" Text="⚡ HIZ" /><TextBlock x:Name="KpiSpeed" Classes="kpiValue" Text="—" /><TextBlock Classes="kpiUnit" Text="dakikada üretilen şişe" /></StackPanel>
+                            </Border>
+                            <Border Classes="card" Grid.Row="1" Grid.Column="0" Margin="0,0,7,0">
+                                <StackPanel><TextBlock Classes="kpiTitle" Text="🍶 ÜRETİLEN" /><TextBlock x:Name="KpiProduced" Classes="kpiValue" Text="—" /><TextBlock Classes="kpiUnit" Text="bu çalışmada dolan şişe" /></StackPanel>
+                            </Border>
+                            <Border Classes="card" Grid.Row="1" Grid.Column="1" Margin="7,0,7,0">
+                                <StackPanel><TextBlock Classes="kpiTitle" Text="🗑 HATALI (FİRE)" /><TextBlock x:Name="KpiRejects" Classes="kpiValue" Text="—" /><TextBlock Classes="kpiUnit" Text="kalite kontrolden geçemeyen" /></StackPanel>
+                            </Border>
+                            <Border Classes="card" Grid.Row="1" Grid.Column="2" Margin="7,0,0,0">
+                                <StackPanel><TextBlock Classes="kpiTitle" Text="🔔 AKTİF ALARM" /><TextBlock x:Name="KpiAlarms" Classes="kpiValue" Text="—" /><TextBlock Classes="kpiUnit" Text="şu an ilgilenilmesi gereken sorun" /></StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <Border Classes="card">
+                            <StackPanel Spacing="8">
+                                <TextBlock Text="Sıcaklık değişimi (son 90 saniye)" FontSize="15.5" FontWeight="Bold" Foreground="#EDF4EE" />
+                                <TextBlock Classes="hint" Text="Çizgi 80 dereceyi aşarsa uyarı, 90'ı aşarsa kritik alarm oluşur ve Alarmlar sayfasına düşer." />
+                                <Canvas x:Name="TrendCanvas" Height="200" Background="#0A0F0B" />
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock x:Name="TrendInfoText" Classes="hint" Text="Ölçüm bekleniyor…" />
+                                    <TextBlock Grid.Column="1" Text="Kesikli çizgi: 90° kritik sınır" Foreground="#F2B544" FontSize="12" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- ===== ALARMLAR ===== -->
+                    <StackPanel x:Name="PageAlarms" Spacing="12" IsVisible="False">
+                        <TextBlock Classes="pageTitle" Text="Alarmlar" />
+                        <TextBlock Classes="hint" Text="Bir değer güvenli sınırı aştığında burada alarm belirir. Sorunu giderdiyseniz 'Onayla' düğmesine basın; kim, ne zaman onayladı kaydedilir. Alarm, değer normale dönünce kendiliğinden 'çözüldü' olur." />
+                        <TextBlock x:Name="AlarmSummaryText" Classes="hint" Text="" />
+                        <StackPanel x:Name="AlarmList" Spacing="8" />
+                    </StackPanel>
+
+                    <!-- ===== RAPORLAR ===== -->
+                    <StackPanel x:Name="PageReports" Spacing="14" IsVisible="False">
+                        <TextBlock Classes="pageTitle" Text="Raporlar" />
+                        <TextBlock Classes="hint" Text="OEE, hattın ne kadar verimli çalıştığını 0–100 arasında gösteren uluslararası standart bir puandır. %85 ve üzeri dünya klasmanı sayılır." />
+
+                        <Grid ColumnDefinitions="340,*">
+                            <Border Classes="card" Grid.Column="0" Margin="0,0,7,0">
+                                <StackPanel HorizontalAlignment="Center" Spacing="4">
+                                    <TextBlock Text="VERİMLİLİK (OEE)" Classes="kpiTitle" HorizontalAlignment="Center" />
+                                    <TextBlock x:Name="OeeValue" Text="—" FontSize="64" FontWeight="Bold" Foreground="#3DDC84" HorizontalAlignment="Center" />
+                                    <TextBlock Text="son 4 saatin ortalaması" Classes="hint" HorizontalAlignment="Center" />
+                                </StackPanel>
+                            </Border>
+                            <Border Classes="card" Grid.Column="1" Margin="7,0,0,0">
+                                <StackPanel Spacing="14">
+                                    <StackPanel Spacing="5">
+                                        <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Çalışma oranı (hat ne kadar süre çalıştı)" Foreground="#EDF4EE" FontWeight="SemiBold" /><TextBlock x:Name="AvaText" Grid.Column="1" Foreground="#93A495" /></Grid>
+                                        <ProgressBar x:Name="AvaBar" Classes="oeeBar" Maximum="100" />
+                                    </StackPanel>
+                                    <StackPanel Spacing="5">
+                                        <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Hız başarımı (olması gereken hıza yakınlık)" Foreground="#EDF4EE" FontWeight="SemiBold" /><TextBlock x:Name="PerfText" Grid.Column="1" Foreground="#93A495" /></Grid>
+                                        <ProgressBar x:Name="PerfBar" Classes="oeeBar" Maximum="100" />
+                                    </StackPanel>
+                                    <StackPanel Spacing="5">
+                                        <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Kalite (hatasız ürün oranı)" Foreground="#EDF4EE" FontWeight="SemiBold" /><TextBlock x:Name="QualText" Grid.Column="1" Foreground="#93A495" /></Grid>
+                                        <ProgressBar x:Name="QualBar" Classes="oeeBar" Maximum="100" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <Grid ColumnDefinitions="*,*,*">
+                            <Border Classes="card" Grid.Column="0" Margin="0,0,7,0">
+                                <StackPanel><TextBlock Classes="kpiTitle" Text="BUGÜN ÜRETİLEN" /><TextBlock x:Name="DailyProduced" Classes="kpiValue" Text="—" /><TextBlock Classes="kpiUnit" Text="şişe" /></StackPanel>
+                            </Border>
+                            <Border Classes="card" Grid.Column="1" Margin="7,0,7,0">
+                                <StackPanel><TextBlock Classes="kpiTitle" Text="BUGÜN HATALI" /><TextBlock x:Name="DailyRejects" Classes="kpiValue" Text="—" /><TextBlock Classes="kpiUnit" Text="şişe fire" /></StackPanel>
+                            </Border>
+                            <Border Classes="card" Grid.Column="2" Margin="7,0,0,0">
+                                <StackPanel><TextBlock Classes="kpiTitle" Text="TOPLAM ÖLÇÜM" /><TextBlock x:Name="TotalReadings" Classes="kpiValue" Text="—" /><TextBlock Classes="kpiUnit" Text="kaydedilmiş sensör ölçümü" /></StackPanel>
+                            </Border>
+                        </Grid>
+                        <TextBlock Classes="hint" Text="İpucu: Ayrıntılı Excel/CSV raporu web sürümünde de bulunur; bu sayfa günlük takip için sadeleştirilmiş özetidir." />
+                    </StackPanel>
+
+                    <!-- ===== AYARLAR ===== -->
+                    <StackPanel x:Name="PageSettings" Spacing="14" IsVisible="False">
+                        <TextBlock Classes="pageTitle" Text="Ayarlar ve Bilgi" />
+                        <Border Classes="card">
+                            <StackPanel Spacing="10">
+                                <TextBlock Text="Bu uygulama nasıl çalışıyor?" FontSize="16" FontWeight="Bold" Foreground="#EDF4EE" />
+                                <TextBlock Classes="hint" Text="Uygulamanın içinde küçük bir fabrika simülasyonu çalışır: her saniye sıcaklık, basınç, hız gibi değerler üretilir; sınır aşılırsa alarm oluşur ve her şey bu bilgisayardaki veritabanına kaydedilir. Başka program (sunucu, tarayıcı) açmanız gerekmez." />
+                                <TextBlock Classes="hint" Text="Gerçek bir fabrikada bu simülasyonun yerine PLC (makine beyni) bağlanır; ekranlar ve kayıtlar aynen çalışmaya devam eder." />
+                            </StackPanel>
+                        </Border>
+                        <Border Classes="card">
+                            <StackPanel Spacing="10">
+                                <TextBlock Text="Üretim hattı" FontSize="16" FontWeight="Bold" Foreground="#EDF4EE" />
+                                <TextBlock x:Name="EngineStateText" Classes="hint" Text="Durum: —" />
+                                <Button x:Name="SettingsStartStopButton" Content="⏸  Hattı Durdur" Click="StartStop_Click"
+                                        Background="#F2B544" Foreground="#231a04" FontWeight="Bold" Padding="16,9" CornerRadius="10" HorizontalAlignment="Left" />
+                                <TextBlock Classes="hint" Text="Hattı durdurursanız ölçüm ve kayıt da durur; yeniden başlatınca kaldığı yerden devam eder." />
+                            </StackPanel>
+                        </Border>
+                        <Border Classes="card">
+                            <StackPanel Spacing="8">
+                                <TextBlock Text="Veriler nerede saklanıyor?" FontSize="16" FontWeight="Bold" Foreground="#EDF4EE" />
+                                <TextBlock x:Name="DbPathText" Classes="hint" Text="—" />
+                                <TextBlock Classes="hint" Text="Bu dosya SQLite veritabanıdır; web sürümüyle ortaktır. Yedeklemek isterseniz dosyayı kopyalamanız yeterlidir." />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                </Panel>
+            </ScrollViewer>
+        </Grid>
+    </Grid>
+</Window>

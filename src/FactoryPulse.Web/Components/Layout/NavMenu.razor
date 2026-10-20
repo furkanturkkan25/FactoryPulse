@@ -1,6 +1,9 @@
 ﻿<div class="top-row ps-3 navbar navbar-dark">
     <div class="container-fluid">
-        <a class="navbar-brand" href="">⚙ FactoryPulse</a>
+        <a class="navbar-brand" href="">
+            <span class="brand-mark" aria-hidden="true"><span class="brand-pulse"></span></span>
+            <span class="brand-text">Factory<em>Pulse</em><small>MES · SCADA</small></span>
+        </a>
     </div>
 </div>
 
@@ -8,6 +11,7 @@
 
 <div class="nav-scrollable" onclick="document.querySelector('.navbar-toggler').click()">
     <nav class="nav flex-column">
+        <div class="nav-section">İzleme</div>
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
                 <span class="bi bi-house-door-fill-nav-menu" aria-hidden="true"></span> Dashboard
@@ -20,6 +24,7 @@
             </NavLink>
         </div>
 
+        <div class="nav-section">Sistem</div>
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="login">
                 <span class="bi bi-box-arrow-in-right-nav-menu" aria-hidden="true"></span> Giriş
@@ -32,4 +37,8 @@
             </a>
         </div>
     </nav>
+    <div class="nav-footer">
+        <span class="live-dot"></span> Dolum Hattı 1 · LINE01<br />
+        <span class="nav-footer-sub">Simülatör bağlı · OPC UA'ya hazır</span>
+    </div>
 </div>
