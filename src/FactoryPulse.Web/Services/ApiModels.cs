@@ -12,6 +12,17 @@ public sealed record StatsDto(int Machines, int TotalReadings, int TotalAlarms, 
     int CriticalActive, int RunningWorkOrders, LatestDto Latest);
 public sealed record LatestDto(double? Temperature, double? Pressure, double? Speed, double? BottleCount, double? RejectCount);
 
+// Phase 4 report models
+public sealed record OeeReportDto(string MachineCode, DateTime From, DateTime To,
+    double PlannedSeconds, double RunSeconds, double FaultSeconds, double StoppedSeconds,
+    double Availability, double Performance, double Quality, double Oee,
+    int TotalCount, int RejectCount, int GoodCount, double IdealCycleTimeSeconds);
+public sealed record ParetoItemDto(string Reason, string Source, double DurationMinutes, int EventCount, double Percentage);
+public sealed record DowntimeDto(int Id, string MachineCode, string Reason, DateTime StartTime, DateTime? EndTime, bool IsActive);
+public sealed record DailyReportDto(DateTime Date, int Produced, int Rejects, double QualityPercent,
+    int Readings, int Alarms, int CriticalAlarms, double RunMinutes, double FaultMinutes,
+    double AvgTemperature, double AvgPressure, double AvgSpeed);
+
 // SignalR payload (matches FactoryPulse.Api.Hubs.LiveUpdate)
 public sealed record LiveUpdate(DateTime Timestamp, string Status,
     Dictionary<string, double> Values, int ActiveAlarms, int CriticalAlarms, List<LiveAlarm> Alarms);

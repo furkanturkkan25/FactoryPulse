@@ -20,6 +20,9 @@ public static class ApiEndpoints
                 "GET /api/readings", "GET /api/alarms", "POST /api/alarms/{id}/acknowledge",
                 "GET /api/products", "GET /api/workorders", "POST /api/workorders",
                 "GET /api/stats/overview",
+                "GET /api/reports/oee", "GET /api/reports/downtime-pareto",
+                "GET /api/reports/daily", "GET /api/reports/daily/export.csv",
+                "GET/POST /api/downtimes", "POST /api/downtimes/{id}/end",
             },
         }));
 
@@ -27,6 +30,7 @@ public static class ApiEndpoints
         MapReadingsAndAlarms(app);
         MapProductsAndWorkOrders(app);
         MapStats(app);
+        app.MapReportEndpoints();
         return app;
     }
 

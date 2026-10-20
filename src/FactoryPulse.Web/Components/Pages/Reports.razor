@@ -1,0 +1,207 @@
+@page "/reports"
+@rendermode InteractiveServer
+@using FactoryPulse.Web.Services
+@inject FactoryPulseApiClient Api
+
+<PageTitle>FactoryPulse — Raporlar / OEE</PageTitle>
+
+<header class="dash-head">
+    <div>
+        <h1>Üretim Raporları <span class="muted">OEE · Duruş · Günlük</span></h1>
+        <p class="muted">Pencere: son @_windowMinutes dk @_oee?.From.ToString("HH:mm") – @_oee?.To.ToString("HH:mm")</p>
+    </div>
+    <div class="tag-switch">
+        @foreach (var w in new[] { 15, 60, 240 })
+        {
+            <button class="chip @(_windowMinutes == w ? "active" : "")" @onclick="() => SetWindowAsync(w)">@w dk</button>
+        }
+    </div>
+</header>
+
+@if (_error is not null)
+{
+    <div class="error-box">Rapor alınamadı: @_error</div>
+}
+else if (_oee is null)
+{
+    <p class="muted">Yükleniyor…</p>
+}
+else
+{
+    <section class="oee-layout">
+        <div class="panel oee-main">
+            <div class="panel-head"><h3>Genel Ekipman Etkinliği (OEE)</h3></div>
+            <div class="oee-big">@((_oee.Oee * 100).ToString("F1"))<span>%</span></div>
+            <p class="muted">Dünya klasmanı ≈ %85 · Tipik fabrika %40–60</p>
+            <div class="oee-detail">
+                <span>Çalışma @_oee.RunSeconds.ToString("F0") sn</span>
+                <span>Arıza @_oee.FaultSeconds.ToString("F0") sn</span>
+                <span>Duruş @_oee.StoppedSeconds.ToString("F0") sn</span>
+            </div>
+        </div>
+
+        <div class="panel oee-bars">
+            @Bar("Kullanılabilirlik (Availability)", _oee.Availability, "hat planlanan sürede ne kadar çalıştı")
+            @Bar("Performans (Performance)", _oee.Performance, $"{_oee.TotalCount} adet / ideal kapasite")
+            @Bar("Kalite (Quality)", _oee.Quality, $"{_oee.GoodCount} sağlam / {_oee.TotalCount} toplam · fire {_oee.RejectCount}")
+        </div>
+    </section>
+
+    <section class="two-col">
+        <div class="panel">
+            <div class="panel-head">
+                <h3>Duruş Pareto</h3>
+                <span class="badge">en çok zaman yiyen üstte</span>
+            </div>
+            @if (_pareto.Count == 0)
+            {
+                <p class="muted">Bu pencerede duruş yok.</p>
+            }
+            else
+            {
+                @foreach (var item in _pareto)
+                {
+                    <div class="pareto-row">
+                        <div class="pareto-head">
+                            <span>@item.Reason <span class="muted">(@item.Source)</span></span>
+                            <span><strong>@item.DurationMinutes dk</strong> · %@item.Percentage</span>
+                        </div>
+                        <div class="bar-track">
+                            <div class="bar-fill" style="width:@(item.Percentage)%"></div>
+                        </div>
+                    </div>
+                }
+            }
+
+            <div class="downtime-box">
+                <h4>Duruş Kaydı</h4>
+                @if (_activeDowntime is not null)
+                {
+                    <p>
+                        <span class="badge badge-crit">DURUŞTA</span>
+                        @_activeDowntime.Reason · @_activeDowntime.StartTime.ToString("HH:mm:ss")'den beri
+                    </p>
+                    <button class="btn-small" @onclick="EndDowntimeAsync">Duruşu Bitir</button>
+                }
+                else
+                {
+                    <div class="downtime-form">
+                        <select @bind="_reason" class="fp-select">
+                            @foreach (var reason in _reasons)
+                            {
+                                <option value="@reason">@reason</option>
+                            }
+                        </select>
+                        <button class="btn-small" @onclick="StartDowntimeAsync">Duruş Başlat</button>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <div class="panel">
+            <div class="panel-head">
+                <h3>Günlük Üretim Özeti</h3>
+                <a class="btn-small" href="@Api.DailyExportUrl" target="_blank" rel="noopener">CSV indir</a>
+            </div>
+            @if (_daily is null)
+            {
+                <p class="muted">Günlük veri yok.</p>
+            }
+            else
+            {
+                <table class="orders">
+                    <tbody>
+                        <tr><td>Tarih</td><td><strong>@_daily.Date.ToString("dd.MM.yyyy")</strong></td></tr>
+                        <tr><td>Üretilen</td><td><strong>@_daily.Produced</strong> şişe (fire @_daily.Rejects)</td></tr>
+                        <tr><td>Kalite</td><td>%@_daily.QualityPercent</td></tr>
+                        <tr><td>Çalışma / Arıza</td><td>@_daily.RunMinutes dk / @_daily.FaultMinutes dk</td></tr>
+                        <tr><td>Alarmlar</td><td>@_daily.Alarms (kritik @_daily.CriticalAlarms)</td></tr>
+                        <tr><td>Ortalamalar</td><td>@_daily.AvgTemperature °C · @_daily.AvgPressure bar · @_daily.AvgSpeed adet/dk</td></tr>
+                        <tr><td>Toplam okuma</td><td>@_daily.Readings</td></tr>
+                    </tbody>
+                </table>
+            }
+        </div>
+    </section>
+}
+
+@code {
+    private OeeReportDto? _oee;
+    private List<ParetoItemDto> _pareto = [];
+    private DailyReportDto? _daily;
+    private List<DowntimeDto> _downtimes = [];
+    private string? _error;
+    private int _windowMinutes = 240;
+    private string _reason = "Arıza";
+
+    private readonly string[] _reasons =
+        ["Arıza", "Malzeme Bekleme", "Planlı Bakım", "Kalite Kontrol", "Personel Molası", "Diğer"];
+
+    private DowntimeDto? _activeDowntime => _downtimes.FirstOrDefault(d => d.IsActive);
+
+    protected override async Task OnInitializedAsync() => await ReloadAsync();
+
+    private async Task SetWindowAsync(int minutes)
+    {
+        _windowMinutes = minutes;
+        await ReloadAsync();
+    }
+
+    private async Task ReloadAsync()
+    {
+        try
+        {
+            _oee = await Api.GetOeeAsync(_windowMinutes);
+            _pareto = await Api.GetParetoAsync(_windowMinutes);
+            _daily = await Api.GetDailyAsync();
+            _downtimes = await Api.GetDowntimesAsync();
+            _error = null;
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private async Task StartDowntimeAsync()
+    {
+        await Api.StartDowntimeAsync(_reason);
+        await ReloadAsync();
+    }
+
+    private async Task EndDowntimeAsync()
+    {
+        if (_activeDowntime is not null)
+        {
+            await Api.EndDowntimeAsync(_activeDowntime.Id);
+            await ReloadAsync();
+        }
+    }
+
+    private RenderFragment Bar(string title, double ratio, string sub) => builder =>
+    {
+        builder.OpenElement(0, "div");
+        builder.AddAttribute(1, "class", "oee-bar-row");
+        builder.OpenElement(2, "div");
+        builder.AddAttribute(3, "class", "pareto-head");
+        builder.OpenElement(4, "span");
+        builder.AddContent(5, title);
+        builder.CloseElement();
+        builder.OpenElement(6, "strong");
+        builder.AddContent(7, $"%{(ratio * 100):F1}");
+        builder.CloseElement();
+        builder.CloseElement();
+        builder.OpenElement(8, "div");
+        builder.AddAttribute(9, "class", "bar-track tall");
+        builder.OpenElement(10, "div");
+        builder.AddAttribute(11, "class", "bar-fill");
+        builder.AddAttribute(12, "style", $"width:{(ratio * 100):F1}%");
+        builder.CloseElement();
+        builder.CloseElement();
+        builder.OpenElement(13, "div");
+        builder.AddAttribute(14, "class", "muted oee-sub");
+        builder.AddContent(15, sub);
+        builder.CloseElement();
+        builder.CloseElement();
+    };
+}

@@ -6,6 +6,7 @@ namespace FactoryPulse.Web.Services;
 public sealed class FactoryPulseApiClient(HttpClient http)
 {
     public string HubUrl => new Uri(http.BaseAddress!, "/hubs/factory").ToString();
+    public string BaseUrl => http.BaseAddress!.ToString().TrimEnd('/');
 
     public async Task<List<MachineDto>> GetMachinesAsync() =>
         await http.GetFromJsonAsync<List<MachineDto>>("/api/machines") ?? [];
@@ -47,4 +48,33 @@ public sealed class FactoryPulseApiClient(HttpClient http)
 
     public async Task<StatsDto?> GetStatsAsync() =>
         await http.GetFromJsonAsync<StatsDto>("/api/stats/overview");
+
+    // ---- Phase 4: reports / OEE / downtime ----
+
+    public async Task<OeeReportDto?> GetOeeAsync(int windowMinutes = 60) =>
+        await http.GetFromJsonAsync<OeeReportDto>($"/api/reports/oee?windowMinutes={windowMinutes}");
+
+    public async Task<List<ParetoItemDto>> GetParetoAsync(int windowMinutes = 240) =>
+        await http.GetFromJsonAsync<List<ParetoItemDto>>($"/api/reports/downtime-pareto?windowMinutes={windowMinutes}") ?? [];
+
+    public async Task<DailyReportDto?> GetDailyAsync() =>
+        await http.GetFromJsonAsync<DailyReportDto>("/api/reports/daily");
+
+    public async Task<List<DowntimeDto>> GetDowntimesAsync() =>
+        await http.GetFromJsonAsync<List<DowntimeDto>>("/api/downtimes?limit=20") ?? [];
+
+    public async Task StartDowntimeAsync(string reason)
+    {
+        using var response = await http.PostAsJsonAsync("/api/downtimes",
+            new { machineCode = "LINE01", reason });
+        response.EnsureSuccessStatusCode();
+    }
+
+    public async Task EndDowntimeAsync(int id)
+    {
+        using var response = await http.PostAsync($"/api/downtimes/{id}/end", null);
+        response.EnsureSuccessStatusCode();
+    }
+
+    public string DailyExportUrl => $"{BaseUrl}/api/reports/daily/export.csv";
 }

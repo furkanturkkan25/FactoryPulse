@@ -268,3 +268,64 @@ table.orders .actions { text-align: right; }
     padding: 14px 16px;
     margin-bottom: 14px;
 }
+
+/* ===== Phase 4: reports / OEE ===== */
+.oee-layout {
+    display: grid;
+    grid-template-columns: 320px 1fr;
+    gap: 14px;
+    align-items: stretch;
+}
+
+@media (max-width: 900px) {
+    .oee-layout { grid-template-columns: 1fr; }
+}
+
+.oee-main { text-align: center; }
+.oee-big {
+    font-size: 4rem;
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    line-height: 1;
+    color: var(--fp-amber);
+    margin: 10px 0 4px;
+}
+.oee-big span { font-size: 1.6rem; color: var(--fp-muted); }
+.oee-detail { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; color: var(--fp-muted); font-size: 0.83rem; margin-top: 10px; }
+
+.oee-bar-row { margin-bottom: 16px; }
+.oee-sub { font-size: 0.8rem; margin-top: 4px; }
+
+.bar-track {
+    height: 10px;
+    background: #131915;
+    border: 1px solid var(--fp-line);
+    border-radius: 999px;
+    overflow: hidden;
+}
+.bar-track.tall { height: 16px; }
+.bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--fp-cyan), var(--fp-green));
+    border-radius: 999px;
+    transition: width 0.4s ease;
+}
+
+.pareto-row { margin-bottom: 12px; }
+.pareto-head { display: flex; justify-content: space-between; gap: 10px; font-size: 0.88rem; margin-bottom: 5px; flex-wrap: wrap; }
+
+.downtime-box {
+    margin-top: 18px;
+    border-top: 1px solid var(--fp-line);
+    padding-top: 14px;
+}
+.downtime-box h4 { font-size: 0.95rem; margin-bottom: 10px; }
+.downtime-form { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.fp-select {
+    background: var(--fp-panel-2);
+    color: var(--fp-text);
+    border: 1px solid var(--fp-line);
+    border-radius: 8px;
+    padding: 6px 10px;
+}

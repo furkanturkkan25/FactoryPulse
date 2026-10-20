@@ -15,6 +15,10 @@ Bir dolum hattını simüle eden; makine verilerini toplayan, alarm üreten ve k
 - ✅ Alarm yaşam döngüsü: `TriggeredAt → AcknowledgedAt/By → ResolvedAt`
 - ✅ **SignalR canlı yayın**: API her saniye son değerleri + aktif alarmları hub'dan basar (`/hubs/factory`)
 - ✅ **Blazor dashboard**: canlı durum hapı (RUNNING/WARNING/FAULT), KPI kartları, SVG trend grafiği (eşik çizgili), alarm paneli (onayla), iş emri paneli (başlat/bitir)
+- ✅ **OEE raporu**: Kullanılabilirlik × Performans × Kalite (`Core/Services/OeeCalculator`), sayaç sıfırlamalarına dayanıklı üretim hesabı
+- ✅ **Duruş takibi + Pareto**: manuel duruş girişi (başlat/bitir) + otomatik arıza tespiti, en çok zaman yiyen nedenler
+- ✅ **Günlük üretim raporu** + CSV export (`/api/reports/daily/export.csv`)
+- ✅ **Raporlar sayfası** (`/reports`): OEE göstergesi, bileşen barları, Pareto, duruş formu, günlük özet
 
 ## Çalıştırma
 
@@ -95,8 +99,8 @@ API (ASP.NET Core) ◄── FactoryPulseDbContext (SQLite / SQL Server)
 - ✅ **Faz 0–1:** İskelet, simülatör, Collector, alarm motoru, CSV
 - ✅ **Faz 2:** EF Core veri katmanı, SQL sink, Web API
 - ✅ **Faz 3:** Blazor dashboard + SignalR canlı ekran, trend grafikleri
-- ⏭ **Faz 4:** OEE hesaplama, duruş nedenleri, raporlama
-- **Faz 5:** JWT + rol bazlı yetki, Excel rapor
+- ✅ **Faz 4:** OEE hesaplama, duruş nedenleri + Pareto, günlük rapor (CSV)
+- ⏭ **Faz 5:** JWT + rol bazlı yetki, Excel (xlsx) rapor, son rötuşlar
 
 ## Teknolojiler
 
