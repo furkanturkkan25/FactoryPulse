@@ -1,0 +1,17 @@
+# Optional: local SQL Server for Phase 2 (requires Docker Desktop)
+#   docker compose up -d
+#   Connection: Server=localhost,1433;Database=FactoryPulse;User Id=sa;Password=FactoryPulse!2026;TrustServerCertificate=True
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: factorypulse-sql
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "FactoryPulse!2026"
+    ports:
+      - "1433:1433"
+    volumes:
+      - factorypulse-data:/var/opt/mssql
+
+volumes:
+  factorypulse-data:
