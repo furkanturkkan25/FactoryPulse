@@ -1,7 +1,9 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/FactoryPulse.Api/FactoryPulse.Api.csproj" />
     <Project Path="src/FactoryPulse.Collector/FactoryPulse.Collector.csproj" />
     <Project Path="src/FactoryPulse.Core/FactoryPulse.Core.csproj" />
+    <Project Path="src/FactoryPulse.Infrastructure/FactoryPulse.Infrastructure.csproj" />
     <Project Path="src/FactoryPulse.Simulator/FactoryPulse.Simulator.csproj" />
   </Folder>
 </Solution>

@@ -4,37 +4,70 @@ Bir dolum hattını simüle eden; makine verilerini toplayan, alarm üreten ve k
 
 > Oskon tarzı endüstriyel yazılım projeleri için portföy projesi: PLC/SCADA mantığı + C#/.NET + SQL + alarm yönetimi.
 
-## Şu an ne çalışıyor? (Faz 0 + Faz 1)
+## Şu an ne çalışıyor? (Faz 0 + 1 + 2)
 
-- ✅ Katmanlı çözüm: `Core` / `Simulator` / `Collector`
+- ✅ Katmanlı çözüm: `Core` / `Simulator` / `Collector` / `Infrastructure` / `Api`
 - ✅ Dolum hattı simülatörü: sıcaklık, basınç, hız, titreşim, üretim/fire adedi, motor durumu
 - ✅ 60 saniyelik tekrarlayan senaryo: normal → aşırı ısınma (alarm) → motor arızası → toparlanma
 - ✅ Eşik bazlı alarm motoru (warning/critical, raise/clear takibi)
-- ✅ CSV'ye kayıt: `data/readings.csv`, `data/alarms.csv`
-- ✅ SQL Server şeması hazır (`database/schema.sql`) — Faz 2'de bağlanacak
+- ✅ İki kayıt hedefi: CSV (`--sink csv`) ve **SQL / EF Core** (`--sink db`)
+- ✅ **ASP.NET Core Web API**: makineler, anlık değerler, okumalar, alarmlar (onay/çöz), ürünler, iş emirleri, özet istatistik
+- ✅ Alarm yaşam döngüsü: `TriggeredAt → AcknowledgedAt/By → ResolvedAt`
 
 ## Çalıştırma
 
 Gereksinim: .NET 10 SDK
 
 ```bash
-# Sürekli çalıştır (Ctrl+C ile durdur)
-dotnet run --project src/FactoryPulse.Collector
+# 1) Veriyi SQL'e yaz (SQLite yerelde, SQL Server bkz. aşağı)
+dotnet run --project src/FactoryPulse.Collector -- --sink db --seconds 60
 
-# 30 saniyelik demo
+# 2) API'yi başlat
+dotnet run --project src/FactoryPulse.Api
+#    http://localhost:5247  (veya ASPNETCORE_URLS ile belirlediğin port)
+#    OpenAPI: /openapi/v1.json
+
+# CSV modu (Faz 1 davranışı)
 dotnet run --project src/FactoryPulse.Collector -- --seconds 30
-
-# Sadece simülatörü izle
-dotnet run --project src/FactoryPulse.Simulator
 ```
 
-Örnek çıktı:
+Örnek API çağrıları:
 
+```bash
+curl http://127.0.0.1:5080/api/machines
+curl http://127.0.0.1:5080/api/machines/LINE01/latest
+curl http://127.0.0.1:5080/api/stats/overview
+curl "http://127.0.0.1:5080/api/alarms?activeOnly=true"
+curl -X POST http://127.0.0.1:5080/api/workorders \
+  -H "Content-Type: application/json" \
+  -d '{"productCode":"PRD-500ML","machineCode":"LINE01","targetQty":1000}'
+curl -X POST http://127.0.0.1:5080/api/workorders/1/start
 ```
-[14:02:11] RUNNING | Temp  68.4 °C | Basınç 5.21 bar | Hız 119/dk | Titreşim 3.5 mm/s | Şişe    42 (fire 0)
-  ALARM [Critical] Tank Sıcaklığı kritik yüksek: 91.2 °C (limit 90.0)
-  OK    Tank Sıcaklığı normale döndü
+
+| Endpoint | Açıklama |
+|---|---|
+| `GET /api/machines`, `GET /api/machines/{code}` | Makine listesi / detay |
+| `GET /api/machines/{code}/tags` | Makinenin tag'leri ve alarm limitleri |
+| `GET /api/machines/{code}/latest` | Her tag'in son değeri (SCADA özet ekranı) |
+| `GET /api/readings?tag=&limit=` | Geçmiş okumalar |
+| `GET /api/alarms?activeOnly=&severity=` | Alarmlar |
+| `POST /api/alarms/{id}/acknowledge` · `/resolve` | Alarm onayla / kapat |
+| `GET/POST /api/products` | Ürünler |
+| `GET/POST /api/workorders`, `/{id}/start|complete|cancel`, `PATCH /{id}/progress` | İş emirleri |
+| `GET /api/stats/overview` | Sayaçlar + son değerler |
+
+## Veritabanı
+
+Varsayılan **SQLite** (`data/factorypulse.db`) — Mac/Windows/Linux'ta kurulum gerektirmez.
+Gerçek kurulumda **SQL Server**: `src/FactoryPulse.Api/appsettings.json` içinde
+`Database:Provider = "SqlServer"` yap ve connection string'i ver; Collector için:
+
+```bash
+dotnet run --project src/FactoryPulse.Collector -- --sink db \
+  --provider SqlServer --connection "Server=...;Database=FactoryPulse;..."
 ```
+
+Şema referansı: `database/schema.sql` · EF modeli: `src/FactoryPulse.Infrastructure/Data/`
 
 ## Mimari
 
@@ -43,16 +76,20 @@ Bkz. [docs/architecture.md](docs/architecture.md)
 ```
 Simulator (ITagReader) ──► Collector ──► AlarmEvaluator
                                 │
-                                └──► IReadingSink ──► CSV (Faz 1) / SQL Server (Faz 2)
+                                └──► IReadingSink ──► CsvReadingSink (Faz 1)
+                                                      └► EfReadingSink  (Faz 2, EF Core)
+                                                                │
+API (ASP.NET Core) ◄── FactoryPulseDbContext (SQLite / SQL Server)
 ```
 
 ## Yol Haritası
 
-- **Faz 2:** SQL Server sink + ASP.NET Core Web API (makineler, alarmlar, iş emirleri)
-- **Faz 3:** Blazor dashboard + SignalR canlı ekran, trend grafikleri
+- ✅ **Faz 0–1:** İskelet, simülatör, Collector, alarm motoru, CSV
+- ✅ **Faz 2:** EF Core veri katmanı, SQL sink, Web API
+- ⏭ **Faz 3:** Blazor dashboard + SignalR canlı ekran, trend grafikleri
 - **Faz 4:** OEE hesaplama, duruş nedenleri, raporlama
 - **Faz 5:** JWT + rol bazlı yetki, Excel rapor
 
 ## Teknolojiler
 
-C# / .NET 10 · Katmanlı mimari · Arayüz tabanlı veri kaynağı soyutlaması (OPC UA'ya hazır) · SQL Server (şema hazır) · (Yolda: ASP.NET Core, Blazor, SignalR, EF Core)
+C# / .NET 10 · ASP.NET Core Minimal API · EF Core 10 (SQLite / SQL Server) · Katmanlı mimari · Arayüz tabanlı veri kaynağı soyutlaması (OPC UA'ya hazır)

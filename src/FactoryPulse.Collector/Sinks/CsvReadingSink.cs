@@ -43,6 +43,13 @@ public sealed class CsvReadingSink : IReadingSink, IAsyncDisposable
         await _alarmsWriter.FlushAsync(cancellationToken);
     }
 
+    public Task ResolveAlarmAsync(string tagName, CancellationToken cancellationToken = default)
+    {
+        // CSV is append-only history; "resolved" is visible in the console and,
+        // with the SQL sink, as ResolvedAt. Nothing extra to write here.
+        return Task.CompletedTask;
+    }
+
     public async ValueTask DisposeAsync()
     {
         await _readingsWriter.DisposeAsync();

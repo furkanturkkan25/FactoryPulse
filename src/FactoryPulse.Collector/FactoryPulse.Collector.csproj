@@ -3,6 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="..\FactoryPulse.Core\FactoryPulse.Core.csproj" />
     <ProjectReference Include="..\FactoryPulse.Simulator\FactoryPulse.Simulator.csproj" />
+    <ProjectReference Include="..\FactoryPulse.Infrastructure\FactoryPulse.Infrastructure.csproj" />
   </ItemGroup>
 
   <PropertyGroup>

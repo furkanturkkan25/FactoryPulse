@@ -2,22 +2,47 @@
 using FactoryPulse.Core.Abstractions;
 using FactoryPulse.Core.Models;
 using FactoryPulse.Core.Services;
+using FactoryPulse.Infrastructure.Data;
+using FactoryPulse.Infrastructure.Sinks;
 using FactoryPulse.Simulator.Simulation;
 
-// FactoryPulse Collector — Phase 1
-// Reads tags every second through ITagReader, evaluates alarms, writes to CSV.
+// FactoryPulse Collector — Phase 1 + 2
+// Reads tags every second through ITagReader, evaluates alarms, writes to a sink.
 // Usage:
-//   dotnet run --project src/FactoryPulse.Collector            (until Ctrl+C)
-//   dotnet run --project src/FactoryPulse.Collector -- --seconds 30
+//   dotnet run --project src/FactoryPulse.Collector -- --seconds 30            (CSV, default)
+//   dotnet run --project src/FactoryPulse.Collector -- --sink db --seconds 30 (SQL via EF Core)
+//   SQL Server: --sink db --provider SqlServer --connection "Server=...;..."
 
 var seconds = ParseSeconds(args);
+var sinkKind = GetOption(args, "--sink") ?? "csv";
 
 ITagReader reader = new FillingLineSimulator();
 var evaluator = new AlarmEvaluator();
 var definitions = reader.Tags.ToDictionary(t => t.Name);
 
 var dataDirectory = Path.Combine(Directory.GetCurrentDirectory(), "data");
-await using var sink = new CsvReadingSink(dataDirectory);
+IReadingSink sink;
+IAsyncDisposable? sinkDisposable = null;
+string sinkDescription;
+
+if (string.Equals(sinkKind, "db", StringComparison.OrdinalIgnoreCase))
+{
+    var provider = GetOption(args, "--provider") ?? "Sqlite";
+    var connection = GetOption(args, "--connection") ?? DbContextFactory.DefaultSqliteConnectionString();
+    var db = DbContextFactory.Create(provider, connection);
+    await DatabaseSeeder.SeedAsync(db);
+    var efSink = new EfReadingSink(db);
+    sink = efSink;
+    sinkDisposable = efSink;
+    sinkDescription = $"DB ({provider})";
+}
+else
+{
+    var csvSink = new CsvReadingSink(dataDirectory);
+    sink = csvSink;
+    sinkDisposable = csvSink;
+    sinkDescription = $"CSV -> {dataDirectory}";
+}
 
 using var cts = new CancellationTokenSource();
 Console.CancelKeyPress += (_, e) =>
@@ -28,7 +53,7 @@ Console.CancelKeyPress += (_, e) =>
 
 Console.WriteLine("=== FactoryPulse Collector ===");
 Console.WriteLine($"Source : {reader.SourceName}");
-Console.WriteLine($"Tags   : {reader.Tags.Count} | Sink: CSV -> {dataDirectory}");
+Console.WriteLine($"Tags   : {reader.Tags.Count} | Sink: {sinkDescription}");
 Console.WriteLine(seconds is null ? "Stop with Ctrl+C.\n" : $"Running for {seconds} seconds.\n");
 
 var activeAlarms = new HashSet<string>();
@@ -65,9 +90,15 @@ try
             else if (alarm is null)
             {
                 // Clear any active alarm for this tag once it returns to normal.
-                foreach (var stale in activeAlarms.Where(k => k.StartsWith(reading.TagName + ":", StringComparison.Ordinal)).ToList())
+                var staleKeys = activeAlarms.Where(k => k.StartsWith(reading.TagName + ":", StringComparison.Ordinal)).ToList();
+                if (staleKeys.Count > 0)
                 {
-                    activeAlarms.Remove(stale);
+                    foreach (var stale in staleKeys)
+                    {
+                        activeAlarms.Remove(stale);
+                    }
+
+                    await sink.ResolveAlarmAsync(reading.TagName, cts.Token);
                     WriteColoured(ConsoleColor.Green, $"  OK    {definition.DisplayName} normale döndü");
                 }
             }
@@ -82,9 +113,18 @@ catch (OperationCanceledException)
     // Ctrl+C — normal shutdown.
 }
 
-Console.WriteLine("\nCollector stopped. Data files:");
-Console.WriteLine($"  {Path.Combine(dataDirectory, "readings.csv")}");
-Console.WriteLine($"  {Path.Combine(dataDirectory, "alarms.csv")}");
+if (sinkDisposable is not null)
+{
+    await sinkDisposable.DisposeAsync();
+}
+
+Console.WriteLine("\nCollector stopped.");
+if (!string.Equals(sinkKind, "db", StringComparison.OrdinalIgnoreCase))
+{
+    Console.WriteLine("Data files:");
+    Console.WriteLine($"  {Path.Combine(dataDirectory, "readings.csv")}");
+    Console.WriteLine($"  {Path.Combine(dataDirectory, "alarms.csv")}");
+}
 
 static int? ParseSeconds(string[] args)
 {
@@ -92,6 +132,12 @@ static int? ParseSeconds(string[] args)
     return index >= 0 && index + 1 < args.Length && int.TryParse(args[index + 1], out var value)
         ? value
         : null;
+}
+
+static string? GetOption(string[] args, string name)
+{
+    var index = Array.IndexOf(args, name);
+    return index >= 0 && index + 1 < args.Length ? args[index + 1] : null;
 }
 
 static void PrintStatusLine(IReadOnlyList<TagReading> readings)
