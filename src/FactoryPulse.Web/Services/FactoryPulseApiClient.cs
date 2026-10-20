@@ -3,10 +3,30 @@ using System.Net.Http.Json;
 namespace FactoryPulse.Web.Services;
 
 /// <summary>Typed HttpClient for the FactoryPulse API. All dashboard data goes through here.</summary>
-public sealed class FactoryPulseApiClient(HttpClient http)
+public sealed class FactoryPulseApiClient(HttpClient http, AuthState auth)
 {
     public string HubUrl => new Uri(http.BaseAddress!, "/hubs/factory").ToString();
     public string BaseUrl => http.BaseAddress!.ToString().TrimEnd('/');
+    public AuthState Auth => auth;
+
+    /// <summary>Attach the JWT (if logged in) before a write request.</summary>
+    private void EnsureAuthHeader()
+    {
+        http.DefaultRequestHeaders.Authorization = auth.Token is null
+            ? null
+            : new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", auth.Token);
+    }
+
+    public async Task<LoginResponse> LoginAsync(string username, string password)
+    {
+        using var response = await http.PostAsJsonAsync("/api/auth/login", new { username, password });
+        response.EnsureSuccessStatusCode();
+        var login = await response.Content.ReadFromJsonAsync<LoginResponse>()
+            ?? throw new InvalidOperationException("Boş login cevabı.");
+        auth.Login(login.Token, login.Username, login.Role);
+        EnsureAuthHeader();
+        return login;
+    }
 
     public async Task<List<MachineDto>> GetMachinesAsync() =>
         await http.GetFromJsonAsync<List<MachineDto>>("/api/machines") ?? [];
@@ -27,6 +47,7 @@ public sealed class FactoryPulseApiClient(HttpClient http)
 
     public async Task AcknowledgeAlarmAsync(int id, string by = "dashboard")
     {
+        EnsureAuthHeader();
         using var response = await http.PostAsJsonAsync($"/api/alarms/{id}/acknowledge", new { by });
         response.EnsureSuccessStatusCode();
     }
@@ -36,12 +57,14 @@ public sealed class FactoryPulseApiClient(HttpClient http)
 
     public async Task StartWorkOrderAsync(int id)
     {
+        EnsureAuthHeader();
         using var response = await http.PostAsync($"/api/workorders/{id}/start", null);
         response.EnsureSuccessStatusCode();
     }
 
     public async Task CompleteWorkOrderAsync(int id)
     {
+        EnsureAuthHeader();
         using var response = await http.PostAsync($"/api/workorders/{id}/complete", null);
         response.EnsureSuccessStatusCode();
     }
@@ -65,6 +88,7 @@ public sealed class FactoryPulseApiClient(HttpClient http)
 
     public async Task StartDowntimeAsync(string reason)
     {
+        EnsureAuthHeader();
         using var response = await http.PostAsJsonAsync("/api/downtimes",
             new { machineCode = "LINE01", reason });
         response.EnsureSuccessStatusCode();
@@ -72,9 +96,11 @@ public sealed class FactoryPulseApiClient(HttpClient http)
 
     public async Task EndDowntimeAsync(int id)
     {
+        EnsureAuthHeader();
         using var response = await http.PostAsync($"/api/downtimes/{id}/end", null);
         response.EnsureSuccessStatusCode();
     }
 
     public string DailyExportUrl => $"{BaseUrl}/api/reports/daily/export.csv";
+    public string DailyExcelUrl => $"{BaseUrl}/api/reports/daily/export.xlsx";
 }

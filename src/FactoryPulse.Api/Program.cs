@@ -1,7 +1,11 @@
+using System.Text;
+using FactoryPulse.Api.Auth;
 using FactoryPulse.Api.Endpoints;
 using FactoryPulse.Api.Hubs;
 using FactoryPulse.Infrastructure.Data;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -52,6 +56,30 @@ builder.Services.AddOpenApi();
 builder.Services.AddSignalR();
 builder.Services.AddHostedService<LiveBroadcastService>();
 
+// JWT auth + role policies (Phase 5)
+// Role matrix: Operator = acknowledge alarms, start/stop downtime
+//              Engineer = + work orders  |  Admin = + products
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidateAudience = true,
+            ValidateLifetime = true,
+            ValidateIssuerSigningKey = true,
+            ValidIssuer = builder.Configuration["Jwt:Issuer"],
+            ValidAudience = builder.Configuration["Jwt:Audience"],
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(
+                builder.Configuration["Jwt:Key"]
+                ?? throw new InvalidOperationException("Jwt:Key is not configured."))),
+        };
+    });
+builder.Services.AddAuthorizationBuilder()
+    .AddPolicy("OperatorOrAbove", p => p.RequireRole("Operator", "Engineer", "Admin"))
+    .AddPolicy("EngineerOrAdmin", p => p.RequireRole("Engineer", "Admin"))
+    .AddPolicy("AdminOnly", p => p.RequireRole("Admin"));
+
 var app = builder.Build();
 
 // Create tables + seed the filling line on first run.
@@ -62,8 +90,11 @@ using (var scope = app.Services.CreateScope())
 }
 
 app.UseCors();
+app.UseAuthentication();
+app.UseAuthorization();
 app.MapOpenApi(); // /openapi/v1.json
 app.MapHub<FactoryHub>("/hubs/factory");
+app.MapAuthEndpoints();
 app.MapFactoryPulseEndpoints();
 
 app.Run();

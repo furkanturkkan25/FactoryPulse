@@ -100,8 +100,34 @@ API (ASP.NET Core) ◄── FactoryPulseDbContext (SQLite / SQL Server)
 - ✅ **Faz 2:** EF Core veri katmanı, SQL sink, Web API
 - ✅ **Faz 3:** Blazor dashboard + SignalR canlı ekran, trend grafikleri
 - ✅ **Faz 4:** OEE hesaplama, duruş nedenleri + Pareto, günlük rapor (CSV)
-- ⏭ **Faz 5:** JWT + rol bazlı yetki, Excel (xlsx) rapor, son rötuşlar
+- ✅ **Faz 5:** JWT + rol bazlı yetki (Operator/Engineer/Admin), Excel (xlsx) rapor, birim testler (xUnit, 16 test)
+
+## Demo Kullanıcılar
+
+| Kullanıcı | Şifre | Rol | Yapabildikleri |
+|---|---|---|---|
+| `admin` | `admin123` | Admin | Her şey + ürün tanımlama |
+| `muhendis` | `muhendis123` | Engineer | İş emri başlat/tamamla, alarm onayı, duruş kaydı |
+| `operator` | `operator123` | Operator | Alarm onayı, duruş başlat/bitir |
+
+> ⚠️ **Üretime çıkmadan önce:** bu şifreleri değiştirin ve `appsettings.json` içindeki `Jwt:Key` değerini ortam değişkeninden (`Jwt__Key`) gizli/uzun bir anahtarla verin. Şifreler veritabanında PBKDF2-SHA256 (100k iterasyon, rastgele tuz) ile saklanır, düz metin tutulmaz.
+
+## Çalıştırma
+
+```bash
+# 1) Veri üret (ayrı terminalde, ~60 sn senaryo)
+dotnet src/FactoryPulse.Collector/bin/Debug/net10.0/FactoryPulse.Collector.dll --sink db --seconds 70
+
+# 2) API — mutlaka proje dizininden (appsettings.json oradan okunur)
+cd src/FactoryPulse.Api && ASPNETCORE_URLS=http://127.0.0.1:5080 dotnet bin/Debug/net10.0/FactoryPulse.Api.dll
+
+# 3) Dashboard
+cd src/FactoryPulse.Web && ASPNETCORE_URLS=http://127.0.0.1:5290 dotnet bin/Debug/net10.0/FactoryPulse.Web.dll
+# Tarayıcı: http://127.0.0.1:5290  ·  Giriş: http://127.0.0.1:5290/login
+```
+
+Demo akışı için: [docs/demo.md](docs/demo.md)
 
 ## Teknolojiler
 
-C# / .NET 10 · ASP.NET Core Minimal API · Blazor Server · SignalR · EF Core 10 (SQLite / SQL Server) · Katmanlı mimari · Arayüz tabanlı veri kaynağı soyutlaması (OPC UA'ya hazır)
+C# / .NET 10 · ASP.NET Core Minimal API · Blazor Server · SignalR · EF Core 10 (SQLite / SQL Server) · JWT (Microsoft.AspNetCore.Authentication.JwtBearer) · ClosedXML · xUnit · Katmanlı mimari · Arayüz tabanlı veri kaynağı soyutlaması (OPC UA'ya hazır)

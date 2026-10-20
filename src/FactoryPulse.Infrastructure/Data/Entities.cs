@@ -82,3 +82,14 @@ public sealed class DowntimeEntity
     public DateTime StartTime { get; set; }
     public DateTime? EndTime { get; set; }
 }
+
+public sealed class UserEntity
+{
+    public int Id { get; set; }
+    public string Username { get; set; } = "";
+    /// <summary>PBKDF2 hash (see Infrastructure/Auth/PasswordHasher). Never store plain passwords.</summary>
+    public string PasswordHash { get; set; } = "";
+    /// <summary>Operator | Engineer | Admin</summary>
+    public string Role { get; set; } = "Operator";
+    public bool IsActive { get; set; } = true;
+}

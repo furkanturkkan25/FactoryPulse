@@ -1,0 +1,79 @@
+@page "/login"
+@rendermode InteractiveServer
+@using FactoryPulse.Web.Services
+@inject FactoryPulseApiClient Api
+@inject NavigationManager Nav
+
+<PageTitle>Giriş — FactoryPulse</PageTitle>
+
+<section class="panel" style="max-width:480px; margin:40px auto;">
+    <h2>Kullanıcı Girişi</h2>
+    <p class="panel-sub">Yazma işlemleri (alarm onayı, iş emri, duruş kaydı) giriş gerektirir. İzleme herkese açıktır.</p>
+
+    @if (Api.Auth.IsAuthenticated)
+    {
+        <p class="live-ok">✔ <b>@Api.Auth.Username</b> (@Api.Auth.Role) olarak giriş yaptınız.</p>
+        <div style="display:flex; gap:8px; margin-top:12px;">
+            <button class="chip" @onclick='() => Nav.NavigateTo("/")'>Dashboard'a git</button>
+            <button class="chip" @onclick="Logout">Çıkış yap</button>
+        </div>
+    }
+    else
+    {
+        <div style="display:flex; flex-direction:column; gap:10px; margin-top:8px;">
+            <label>Kullanıcı adı
+                <input class="fp-input" @bind="_username" placeholder="admin" />
+            </label>
+            <label>Şifre
+                <input class="fp-input" type="password" @bind="_password" placeholder="••••••••" />
+            </label>
+            @if (!string.IsNullOrEmpty(_error))
+            {
+                <p class="live-err">@_error</p>
+            }
+            <button class="chip active" @onclick="DoLogin" disabled="@_busy">
+                @(_busy ? "Giriş yapılıyor…" : "Giriş yap")
+            </button>
+        </div>
+
+        <div class="daily-box" style="margin-top:16px;">
+            <span>Demo: <b>admin</b>/admin123 · <b>muhendis</b>/muhendis123 · <b>operator</b>/operator123</span>
+        </div>
+    }
+</section>
+
+@code {
+    private string _username = "";
+    private string _password = "";
+    private string? _error;
+    private bool _busy;
+
+    private async Task DoLogin()
+    {
+        _busy = true;
+        _error = null;
+        try
+        {
+            await Api.LoginAsync(_username.Trim(), _password);
+            Nav.NavigateTo("/");
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+        {
+            _error = "Kullanıcı adı veya şifre hatalı.";
+        }
+        catch (Exception ex)
+        {
+            _error = $"Giriş başarısız: {ex.Message}";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void Logout()
+    {
+        Api.Auth.Logout();
+        _password = "";
+    }
+}

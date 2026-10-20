@@ -7,6 +7,8 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
+builder.Services.AddScoped<FactoryPulse.Web.Services.AuthState>();
+
 var apiBaseUrl = builder.Configuration["ApiBaseUrl"] ?? "http://127.0.0.1:5080";
 builder.Services.AddHttpClient<FactoryPulseApiClient>(client =>
 {

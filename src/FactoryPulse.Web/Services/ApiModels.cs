@@ -12,6 +12,8 @@ public sealed record StatsDto(int Machines, int TotalReadings, int TotalAlarms, 
     int CriticalActive, int RunningWorkOrders, LatestDto Latest);
 public sealed record LatestDto(double? Temperature, double? Pressure, double? Speed, double? BottleCount, double? RejectCount);
 
+public sealed record LoginResponse(string Token, string Username, string Role, DateTime ExpiresAt);
+
 // Phase 4 report models
 public sealed record OeeReportDto(string MachineCode, DateTime From, DateTime To,
     double PlannedSeconds, double RunSeconds, double FaultSeconds, double StoppedSeconds,

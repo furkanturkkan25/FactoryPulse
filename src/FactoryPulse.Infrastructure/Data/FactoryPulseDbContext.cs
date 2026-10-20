@@ -12,6 +12,7 @@ public sealed class FactoryPulseDbContext(DbContextOptions<FactoryPulseDbContext
     public DbSet<ProductEntity> Products => Set<ProductEntity>();
     public DbSet<WorkOrderEntity> WorkOrders => Set<WorkOrderEntity>();
     public DbSet<DowntimeEntity> Downtimes => Set<DowntimeEntity>();
+    public DbSet<UserEntity> Users => Set<UserEntity>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -44,6 +45,8 @@ public sealed class FactoryPulseDbContext(DbContextOptions<FactoryPulseDbContext
         });
 
         modelBuilder.Entity<ProductEntity>(e => e.HasIndex(x => x.Code).IsUnique());
+
+        modelBuilder.Entity<UserEntity>(e => e.HasIndex(x => x.Username).IsUnique());
 
         modelBuilder.Entity<WorkOrderEntity>(e =>
         {

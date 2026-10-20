@@ -22,10 +22,25 @@
             }
         </p>
     </div>
-    <div class="status-pill status-@Status.ToLowerInvariant()">
-        <span class="status-dot"></span> @Status
+    <div style="display:flex; align-items:center; gap:14px;">
+        @if (Api.Auth.IsAuthenticated)
+        {
+            <span class="user-chip">👤 <b>@Api.Auth.Username</b> (@Api.Auth.Role)</span>
+        }
+        else
+        {
+            <a class="btn-small" href="login">Giriş yap</a>
+        }
+        <div class="status-pill status-@Status.ToLowerInvariant()">
+            <span class="status-dot"></span> @Status
+        </div>
     </div>
 </header>
+
+@if (_actionError is not null)
+{
+    <div class="error-box">@_actionError <a href="login">Giriş sayfasına git</a></div>
+}
 
 @if (_loadError is not null)
 {
@@ -88,6 +103,7 @@ else
     private bool _hubConnected;
     private string? _hubError;
     private string? _loadError;
+    private string? _actionError;
     private CancellationTokenSource? _refreshCts;
 
     private string _selectedTag = "LINE01.Temperature";
@@ -219,22 +235,42 @@ else
         _trend = await Api.GetReadingsAsync(tag, 60);
     }
 
+    private string FriendlyActionError(Exception ex) =>
+        ex is HttpRequestException { StatusCode: System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden }
+            ? "Bu işlem için giriş yapmanız ve yeterli role sahip olmanız gerekir (örn. operator / muhendis)."
+            : $"İşlem başarısız: {ex.Message}";
+
     private async Task AcknowledgeAsync(int alarmId)
     {
-        await Api.AcknowledgeAlarmAsync(alarmId);
-        _alarms = await Api.GetAlarmsAsync(activeOnly: false, limit: 20);
+        try
+        {
+            await Api.AcknowledgeAlarmAsync(alarmId);
+            _actionError = null;
+            _alarms = await Api.GetAlarmsAsync(activeOnly: false, limit: 20);
+        }
+        catch (Exception ex) { _actionError = FriendlyActionError(ex); }
     }
 
     private async Task StartOrderAsync(int id)
     {
-        await Api.StartWorkOrderAsync(id);
-        _orders = await Api.GetWorkOrdersAsync();
+        try
+        {
+            await Api.StartWorkOrderAsync(id);
+            _actionError = null;
+            _orders = await Api.GetWorkOrdersAsync();
+        }
+        catch (Exception ex) { _actionError = FriendlyActionError(ex); }
     }
 
     private async Task CompleteOrderAsync(int id)
     {
-        await Api.CompleteWorkOrderAsync(id);
-        _orders = await Api.GetWorkOrdersAsync();
+        try
+        {
+            await Api.CompleteWorkOrderAsync(id);
+            _actionError = null;
+            _orders = await Api.GetWorkOrdersAsync();
+        }
+        catch (Exception ex) { _actionError = FriendlyActionError(ex); }
     }
 
     public async ValueTask DisposeAsync()

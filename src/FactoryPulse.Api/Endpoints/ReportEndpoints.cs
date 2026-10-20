@@ -1,4 +1,5 @@
 using System.Text;
+using ClosedXML.Excel;
 using FactoryPulse.Core.Services;
 using FactoryPulse.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -165,7 +166,7 @@ public static class ReportEndpoints
             db.Downtimes.Add(downtime);
             await db.SaveChangesAsync();
             return Results.Created($"/api/downtimes/{downtime.Id}", ToDto(downtime, machine.Code));
-        });
+        }).RequireAuthorization("OperatorOrAbove");
 
         group.MapPost("/{id:int}/end", async (int id, FactoryPulseDbContext db) =>
         {
@@ -180,7 +181,7 @@ public static class ReportEndpoints
             var code = await db.Machines.Where(m => m.Id == downtime.MachineId)
                 .Select(m => m.Code).FirstOrDefaultAsync() ?? "";
             return Results.Ok(ToDto(downtime, code));
-        });
+        }).RequireAuthorization("OperatorOrAbove");
 
         // Pareto: which reasons eat the most time? Manual entries + auto-detected faults.
         app.MapGet("/api/reports/downtime-pareto", async (
@@ -272,6 +273,81 @@ public static class ReportEndpoints
                 .ToString();
 
             return Results.File(Encoding.UTF8.GetBytes(csv), "text/csv", $"daily-report-{report.Date:yyyy-MM-dd}.csv");
+        });
+
+        // Excel workbook: summary sheet + that day's alarms (Phase 5).
+        app.MapGet("/api/reports/daily/export.xlsx", async (DateTime? date, FactoryPulseDbContext db) =>
+        {
+            var report = await BuildDailyAsync(db, date);
+            if (report is null)
+            {
+                return Results.NotFound(new { error = "No readings yet." });
+            }
+
+            var dayStart = report.Date;
+            var alarms = await db.Alarms.AsNoTracking().Include(a => a.Tag)
+                .Where(a => a.TriggeredAt >= dayStart && a.TriggeredAt < dayStart.AddDays(1))
+                .OrderBy(a => a.TriggeredAt)
+                .ToListAsync();
+
+            using var workbook = new XLWorkbook();
+
+            var summary = workbook.Worksheets.Add("Gunluk Ozet");
+            summary.Cell(1, 1).Value = "FactoryPulse — Günlük Üretim Raporu";
+            summary.Cell(1, 1).Style.Font.Bold = true;
+            summary.Cell(1, 1).Style.Font.FontSize = 14;
+            (string Label, object Value)[] rows =
+            [
+                ("Tarih", report.Date.ToString("dd.MM.yyyy")),
+                ("Üretilen (şişe)", report.Produced),
+                ("Fire", report.Rejects),
+                ("Kalite %", report.QualityPercent),
+                ("Çalışma (dk)", report.RunMinutes),
+                ("Arıza (dk)", report.FaultMinutes),
+                ("Alarm sayısı", report.Alarms),
+                ("Kritik alarm", report.CriticalAlarms),
+                ("Ort. Sıcaklık (°C)", report.AvgTemperature),
+                ("Ort. Basınç (bar)", report.AvgPressure),
+                ("Ort. Hız (adet/dk)", report.AvgSpeed),
+                ("Toplam okuma", report.Readings),
+            ];
+            var row = 3;
+            foreach (var (label, value) in rows)
+            {
+                summary.Cell(row, 1).Value = label;
+                summary.Cell(row, 1).Style.Font.Bold = true;
+                summary.Cell(row, 2).Value = value?.ToString();
+                row++;
+            }
+            summary.Columns().AdjustToContents();
+
+            var alarmSheet = workbook.Worksheets.Add("Alarmlar");
+            string[] headers = ["Saat", "Tag", "Şiddet", "Değer", "Mesaj", "Çözüldü"];
+            for (var c = 0; c < headers.Length; c++)
+            {
+                var cell = alarmSheet.Cell(1, c + 1);
+                cell.Value = headers[c];
+                cell.Style.Font.Bold = true;
+            }
+
+            var r = 2;
+            foreach (var alarm in alarms)
+            {
+                alarmSheet.Cell(r, 1).Value = alarm.TriggeredAt.ToString("HH:mm:ss");
+                alarmSheet.Cell(r, 2).Value = alarm.Tag?.TagName ?? "";
+                alarmSheet.Cell(r, 3).Value = alarm.Severity;
+                alarmSheet.Cell(r, 4).Value = alarm.Value;
+                alarmSheet.Cell(r, 5).Value = alarm.Message;
+                alarmSheet.Cell(r, 6).Value = alarm.ResolvedAt?.ToString("HH:mm:ss") ?? "Aktif";
+                r++;
+            }
+            alarmSheet.Columns().AdjustToContents();
+
+            using var stream = new MemoryStream();
+            workbook.SaveAs(stream);
+            return Results.File(stream.ToArray(),
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                $"daily-report-{report.Date:yyyy-MM-dd}.xlsx");
         });
     }
 

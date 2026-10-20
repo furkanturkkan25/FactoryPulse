@@ -7,4 +7,7 @@
     <Project Path="src/FactoryPulse.Simulator/FactoryPulse.Simulator.csproj" />
     <Project Path="src/FactoryPulse.Web/FactoryPulse.Web.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/FactoryPulse.Tests/FactoryPulse.Tests.csproj" />
+  </Folder>
 </Solution>

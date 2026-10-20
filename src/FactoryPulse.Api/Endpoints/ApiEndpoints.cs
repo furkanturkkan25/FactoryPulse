@@ -11,7 +11,8 @@ public static class ApiEndpoints
         app.MapGet("/", () => Results.Ok(new
         {
             name = "FactoryPulse API",
-            phase = 3,
+            phase = 5,
+            auth = "POST /api/auth/login (admin/admin123, muhendis/muhendis123, operator/operator123)",
             docs = "/openapi/v1.json",
             hub = "/hubs/factory (SignalR, 'LiveUpdate' every 1s)",
             endpoints = new[]
@@ -140,7 +141,7 @@ public static class ApiEndpoints
             alarm.AcknowledgedBy = string.IsNullOrWhiteSpace(request.By) ? "operator" : request.By;
             await db.SaveChangesAsync();
             return Results.Ok(ToDto(alarm));
-        });
+        }).RequireAuthorization("OperatorOrAbove");
 
         alarms.MapPost("/{id:int}/resolve", async (int id, FactoryPulseDbContext db) =>
         {
@@ -153,7 +154,7 @@ public static class ApiEndpoints
             alarm.ResolvedAt ??= DateTime.Now;
             await db.SaveChangesAsync();
             return Results.Ok(ToDto(alarm));
-        });
+        }).RequireAuthorization("OperatorOrAbove");
     }
 
     private static void MapProductsAndWorkOrders(WebApplication app)
@@ -180,7 +181,7 @@ public static class ApiEndpoints
             await db.SaveChangesAsync();
             return Results.Created($"/api/products/{product.Id}",
                 new ProductDto(product.Id, product.Code, product.Name, product.IdealCycleTimeSeconds));
-        });
+        }).RequireAuthorization("AdminOnly");
 
         var orders = app.MapGroup("/api/workorders");
 
@@ -237,28 +238,28 @@ public static class ApiEndpoints
             order.Product = product;
             order.Machine = machine;
             return Results.Created($"/api/workorders/{order.Id}", ToDto(order));
-        });
+        }).RequireAuthorization("EngineerOrAdmin");
 
         orders.MapPost("/{id:int}/start", async (int id, FactoryPulseDbContext db) =>
             await TransitionAsync(id, db, "Planned", o =>
             {
                 o.Status = "Running";
                 o.StartTime = DateTime.Now;
-            }));
+            })).RequireAuthorization("EngineerOrAdmin");
 
         orders.MapPost("/{id:int}/complete", async (int id, FactoryPulseDbContext db) =>
             await TransitionAsync(id, db, "Running", o =>
             {
                 o.Status = "Completed";
                 o.EndTime = DateTime.Now;
-            }));
+            })).RequireAuthorization("EngineerOrAdmin");
 
         orders.MapPost("/{id:int}/cancel", async (int id, FactoryPulseDbContext db) =>
             await TransitionAsync(id, db, null, o =>
             {
                 o.Status = "Cancelled";
                 o.EndTime = DateTime.Now;
-            }));
+            })).RequireAuthorization("EngineerOrAdmin");
 
         orders.MapPatch("/{id:int}/progress", async (int id, UpdateProgressRequest request, FactoryPulseDbContext db) =>
         {
@@ -273,7 +274,7 @@ public static class ApiEndpoints
             order.RejectQty = Math.Max(0, request.RejectQty);
             await db.SaveChangesAsync();
             return Results.Ok(ToDto(order));
-        });
+        }).RequireAuthorization("EngineerOrAdmin");
     }
 
     private static async Task<IResult> TransitionAsync(

@@ -101,7 +101,10 @@ else
         <div class="panel">
             <div class="panel-head">
                 <h3>Günlük Üretim Özeti</h3>
-                <a class="btn-small" href="@Api.DailyExportUrl" target="_blank" rel="noopener">CSV indir</a>
+                <span style="display:flex; gap:6px;">
+                    <a class="btn-small" href="@Api.DailyExportUrl" target="_blank" rel="noopener">CSV indir</a>
+                    <a class="btn-small" href="@Api.DailyExcelUrl" target="_blank" rel="noopener">Excel indir</a>
+                </span>
             </div>
             @if (_daily is null)
             {
@@ -165,16 +168,36 @@ else
 
     private async Task StartDowntimeAsync()
     {
-        await Api.StartDowntimeAsync(_reason);
-        await ReloadAsync();
+        try
+        {
+            await Api.StartDowntimeAsync(_reason);
+            _error = null;
+            await ReloadAsync();
+        }
+        catch (Exception ex)
+        {
+            _error = ex is HttpRequestException { StatusCode: System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden }
+                ? "Duruş kaydı için giriş yapın (operator/muhendis/admin)."
+                : ex.Message;
+        }
     }
 
     private async Task EndDowntimeAsync()
     {
         if (_activeDowntime is not null)
         {
-            await Api.EndDowntimeAsync(_activeDowntime.Id);
-            await ReloadAsync();
+            try
+            {
+                await Api.EndDowntimeAsync(_activeDowntime.Id);
+                _error = null;
+                await ReloadAsync();
+            }
+            catch (Exception ex)
+            {
+                _error = ex is HttpRequestException { StatusCode: System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden }
+                    ? "Duruş bitirmek için giriş yapın."
+                    : ex.Message;
+            }
         }
     }
 

@@ -1,3 +1,4 @@
+using FactoryPulse.Infrastructure.Auth;
 using Microsoft.EntityFrameworkCore;
 
 namespace FactoryPulse.Infrastructure.Data;
@@ -33,6 +34,15 @@ public static class DatabaseSeeder
                 Name = "500 ml Şişe",
                 IdealCycleTimeSeconds = 0.5,
             });
+        }
+
+        if (!await db.Users.AnyAsync(cancellationToken))
+        {
+            // Demo users — change passwords before any real deployment!
+            db.Users.AddRange(
+                new UserEntity { Username = "admin", PasswordHash = PasswordHasher.Hash("admin123"), Role = "Admin" },
+                new UserEntity { Username = "muhendis", PasswordHash = PasswordHasher.Hash("muhendis123"), Role = "Engineer" },
+                new UserEntity { Username = "operator", PasswordHash = PasswordHasher.Hash("operator123"), Role = "Operator" });
         }
 
         await db.SaveChangesAsync(cancellationToken);
