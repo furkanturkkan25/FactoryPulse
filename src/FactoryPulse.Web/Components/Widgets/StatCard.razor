@@ -1,0 +1,17 @@
+<div class="stat-card @AccentClass">
+    <div class="stat-title">@Title</div>
+    <div class="stat-value">@Value <span class="stat-unit">@Unit</span></div>
+    @if (!string.IsNullOrEmpty(Sub))
+    {
+        <div class="stat-sub">@Sub</div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public string Value { get; set; } = "-";
+    [Parameter] public string Unit { get; set; } = "";
+    [Parameter] public string Sub { get; set; } = "";
+    /// <summary>"" | "warn" | "crit" | "ok"</summary>
+    [Parameter] public string AccentClass { get; set; } = "";
+}

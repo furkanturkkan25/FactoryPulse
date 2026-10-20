@@ -1,0 +1,49 @@
+@using FactoryPulse.Web.Services
+
+<div class="panel">
+    <div class="panel-head">
+        <h3>İş Emirleri</h3>
+        <span class="badge">@Orders.Count kayıt</span>
+    </div>
+
+    @if (Orders.Count == 0)
+    {
+        <p class="muted">İş emri yok. API'den oluştur: <code>POST /api/workorders</code></p>
+    }
+    else
+    {
+        <table class="orders">
+            <thead>
+                <tr><th>#</th><th>Ürün</th><th>Hedef</th><th>Üretilen</th><th>Durum</th><th></th></tr>
+            </thead>
+            <tbody>
+                @foreach (var order in Orders)
+                {
+                    <tr>
+                        <td>@order.Id</td>
+                        <td>@order.ProductName</td>
+                        <td>@order.TargetQty</td>
+                        <td>@order.ProducedQty <span class="muted">(fire @order.RejectQty)</span></td>
+                        <td><span class="badge status-@order.Status.ToLowerInvariant()">@order.Status</span></td>
+                        <td class="actions">
+                            @if (order.Status == "Planned")
+                            {
+                                <button class="btn-small" @onclick="() => OnStart.InvokeAsync(order.Id)">Başlat</button>
+                            }
+                            else if (order.Status == "Running")
+                            {
+                                <button class="btn-small" @onclick="() => OnComplete.InvokeAsync(order.Id)">Bitir</button>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<WorkOrderDto> Orders { get; set; } = [];
+    [Parameter] public EventCallback<int> OnStart { get; set; }
+    [Parameter] public EventCallback<int> OnComplete { get; set; }
+}

@@ -11,8 +11,9 @@ public static class ApiEndpoints
         app.MapGet("/", () => Results.Ok(new
         {
             name = "FactoryPulse API",
-            phase = 2,
+            phase = 3,
             docs = "/openapi/v1.json",
+            hub = "/hubs/factory (SignalR, 'LiveUpdate' every 1s)",
             endpoints = new[]
             {
                 "GET /api/machines", "GET /api/machines/{code}/latest",

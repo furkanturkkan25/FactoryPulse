@@ -5,5 +5,6 @@
     <Project Path="src/FactoryPulse.Core/FactoryPulse.Core.csproj" />
     <Project Path="src/FactoryPulse.Infrastructure/FactoryPulse.Infrastructure.csproj" />
     <Project Path="src/FactoryPulse.Simulator/FactoryPulse.Simulator.csproj" />
+    <Project Path="src/FactoryPulse.Web/FactoryPulse.Web.csproj" />
   </Folder>
 </Solution>

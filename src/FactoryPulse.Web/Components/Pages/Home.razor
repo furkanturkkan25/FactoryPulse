@@ -1,0 +1,249 @@
+﻿@page "/"
+@rendermode InteractiveServer
+@using FactoryPulse.Web.Services
+@using FactoryPulse.Web.Components.Widgets
+@using Microsoft.AspNetCore.SignalR.Client
+@inject FactoryPulseApiClient Api
+@implements IAsyncDisposable
+
+<PageTitle>FactoryPulse — Dolum Hattı</PageTitle>
+
+<header class="dash-head">
+    <div>
+        <h1>Dolum Hattı 1 <span class="muted">LINE01</span></h1>
+        <p class="muted">
+            @if (_hubConnected)
+            {
+                <span class="live-dot"></span><span>Canlı (SignalR) · son güncelleme @_live?.Timestamp.ToString("HH:mm:ss")</span>
+            }
+            else
+            {
+                <span class="live-dot off"></span><span>Bağlantı bekleniyor… @(_hubError ?? "")</span>
+            }
+        </p>
+    </div>
+    <div class="status-pill status-@Status.ToLowerInvariant()">
+        <span class="status-dot"></span> @Status
+    </div>
+</header>
+
+@if (_loadError is not null)
+{
+    <div class="error-box">
+        API'ye ulaşılamıyor: @_loadError<br />
+        <span class="muted">API çalışıyor mu? (http://127.0.0.1:5080) ve Collector DB'ye yazıyor mu?</span>
+    </div>
+}
+else if (_live is null && _latest.Count == 0)
+{
+    <p class="muted">Veri bekleniyor… Collector'ı çalıştır: <code>dotnet run --project src/FactoryPulse.Collector -- --sink db</code></p>
+}
+else
+{
+    <section class="kpi-grid">
+        <StatCard Title="Tank Sıcaklığı" Value="@Fmt("LINE01.Temperature", "F1")" Unit="°C"
+                  AccentClass="@(Val("LINE01.Temperature") > 90 ? "crit" : Val("LINE01.Temperature") > 80 ? "warn" : "")" />
+        <StatCard Title="Hat Basıncı" Value="@Fmt("LINE01.Pressure", "F2")" Unit="bar"
+                  AccentClass="@(Val("LINE01.Pressure") < 2 ? "crit" : Val("LINE01.Pressure") < 2.5 ? "warn" : "")" />
+        <StatCard Title="Hat Hızı" Value="@Fmt("LINE01.Speed", "F0")" Unit="adet/dk" />
+        <StatCard Title="Titreşim" Value="@Fmt("LINE01.Vibration", "F1")" Unit="mm/s"
+                  AccentClass="@(Val("LINE01.Vibration") > 7 ? "warn" : "")" />
+        <StatCard Title="Üretilen" Value="@Fmt("LINE01.BottleCount", "F0")" Unit="şişe"
+                  Sub="@($"fire {Val("LINE01.RejectCount"):F0} · kalite %{Quality:F1}")" />
+        <StatCard Title="Aktif Alarm" Value="@(_live?.ActiveAlarms.ToString() ?? _alarms.Count(a => a.IsActive).ToString())"
+                  AccentClass="@((_live?.CriticalAlarms ?? 0) > 0 ? "crit" : (_live?.ActiveAlarms ?? 0) > 0 ? "warn" : "ok")"
+                  Sub="@($"{_stats?.TotalReadings ?? 0} toplam okuma")" />
+    </section>
+
+    <section class="panel">
+        <div class="panel-head">
+            <h3>Trend — @_selectedTagDisplay</h3>
+            <div class="tag-switch">
+                @foreach (var tag in _trendTags)
+                {
+                    <button class="chip @(_selectedTag == tag.Key ? "active" : "")"
+                            @onclick="() => SelectTagAsync(tag.Key)">
+                        @tag.Value
+                    </button>
+                }
+            </div>
+        </div>
+        <TrendChart Points="_trend" Title="@_selectedTagDisplay" Unit="@_selectedUnit" Threshold="_selectedThreshold" />
+    </section>
+
+    <section class="two-col">
+        <AlarmPanel Alarms="_alarms" OnAcknowledge="AcknowledgeAsync" />
+        <WorkOrderPanel Orders="_orders" OnStart="StartOrderAsync" OnComplete="CompleteOrderAsync" />
+    </section>
+}
+
+@code {
+    private LiveUpdate? _live;
+    private List<ReadingDto> _latest = [];
+    private List<ReadingDto> _trend = [];
+    private List<AlarmDto> _alarms = [];
+    private List<WorkOrderDto> _orders = [];
+    private StatsDto? _stats;
+    private HubConnection? _hub;
+    private bool _hubConnected;
+    private string? _hubError;
+    private string? _loadError;
+    private CancellationTokenSource? _refreshCts;
+
+    private string _selectedTag = "LINE01.Temperature";
+    private readonly Dictionary<string, (string Display, string Unit, double? Threshold)> _tagMeta = new()
+    {
+        ["LINE01.Temperature"] = ("Tank Sıcaklığı", "°C", 80),
+        ["LINE01.Pressure"] = ("Hat Basıncı", "bar", null),
+        ["LINE01.Speed"] = ("Hat Hızı", "adet/dk", null),
+        ["LINE01.Vibration"] = ("Motor Titreşimi", "mm/s", 7),
+    };
+    private readonly Dictionary<string, string> _trendTags = new()
+    {
+        ["LINE01.Temperature"] = "Sıcaklık",
+        ["LINE01.Pressure"] = "Basınç",
+        ["LINE01.Speed"] = "Hız",
+        ["LINE01.Vibration"] = "Titreşim",
+    };
+
+    private string _selectedTagDisplay => _tagMeta[_selectedTag].Display;
+    private string _selectedUnit => _tagMeta[_selectedTag].Unit;
+    private double? _selectedThreshold => _tagMeta[_selectedTag].Threshold;
+
+    private string Status => _live?.Status
+        ?? (_latest.FirstOrDefault(r => r.TagName == "LINE01.MotorStatus")?.Value switch
+        {
+            2 => "FAULT",
+            1 => "RUNNING",
+            _ => "STOPPED",
+        });
+
+    private double Val(string tag) =>
+        _live?.Values.GetValueOrDefault(tag)
+        ?? _latest.FirstOrDefault(r => r.TagName == tag)?.Value
+        ?? 0;
+
+    private string Fmt(string tag, string format) => Val(tag).ToString(format);
+
+    private double Quality
+    {
+        get
+        {
+            var total = Val("LINE01.BottleCount");
+            return total <= 0 ? 100 : (total - Val("LINE01.RejectCount")) / total * 100;
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ReloadAllAsync();
+        await StartHubAsync();
+        StartPeriodicRefresh();
+    }
+
+    private async Task ReloadAllAsync()
+    {
+        try
+        {
+            _latest = await Api.GetLatestAsync();
+            _alarms = await Api.GetAlarmsAsync(activeOnly: false, limit: 20);
+            _orders = await Api.GetWorkOrdersAsync();
+            _stats = await Api.GetStatsAsync();
+            _trend = await Api.GetReadingsAsync(_selectedTag, 60);
+            _loadError = null;
+        }
+        catch (Exception ex)
+        {
+            _loadError = ex.Message;
+        }
+    }
+
+    private async Task StartHubAsync()
+    {
+        try
+        {
+            _hub = new HubConnectionBuilder()
+                .WithUrl(Api.HubUrl)
+                .WithAutomaticReconnect()
+                .Build();
+
+            _hub.On<LiveUpdate>("LiveUpdate", async update =>
+            {
+                _live = update;
+                _hubConnected = true;
+                await InvokeAsync(StateHasChanged);
+            });
+            _hub.Reconnected += _ =>
+            {
+                _hubConnected = true;
+                return InvokeAsync(StateHasChanged);
+            };
+            _hub.Closed += _ =>
+            {
+                _hubConnected = false;
+                return InvokeAsync(StateHasChanged);
+            };
+
+            await _hub.StartAsync();
+            _hubConnected = true;
+        }
+        catch (Exception ex)
+        {
+            _hubConnected = false;
+            _hubError = ex.Message;
+        }
+    }
+
+    private void StartPeriodicRefresh()
+    {
+        _refreshCts = new CancellationTokenSource();
+        var token = _refreshCts.Token;
+        _ = Task.Run(async () =>
+        {
+            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(5));
+            while (await timer.WaitForNextTickAsync(token))
+            {
+                // Alarms / orders / trend change slower than live values; refresh them here.
+                _alarms = await Api.GetAlarmsAsync(activeOnly: false, limit: 20);
+                _orders = await Api.GetWorkOrdersAsync();
+                _stats = await Api.GetStatsAsync();
+                _trend = await Api.GetReadingsAsync(_selectedTag, 60);
+                await InvokeAsync(StateHasChanged);
+            }
+        }, token);
+    }
+
+    private async Task SelectTagAsync(string tag)
+    {
+        _selectedTag = tag;
+        _trend = await Api.GetReadingsAsync(tag, 60);
+    }
+
+    private async Task AcknowledgeAsync(int alarmId)
+    {
+        await Api.AcknowledgeAlarmAsync(alarmId);
+        _alarms = await Api.GetAlarmsAsync(activeOnly: false, limit: 20);
+    }
+
+    private async Task StartOrderAsync(int id)
+    {
+        await Api.StartWorkOrderAsync(id);
+        _orders = await Api.GetWorkOrdersAsync();
+    }
+
+    private async Task CompleteOrderAsync(int id)
+    {
+        await Api.CompleteWorkOrderAsync(id);
+        _orders = await Api.GetWorkOrdersAsync();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _refreshCts?.Cancel();
+        _refreshCts?.Dispose();
+        if (_hub is not null)
+        {
+            await _hub.DisposeAsync();
+        }
+    }
+}

@@ -1,0 +1,52 @@
+@using FactoryPulse.Web.Services
+
+<div class="panel">
+    <div class="panel-head">
+        <h3>Alarmlar</h3>
+        <span class="badge @(ActiveCount > 0 ? "badge-crit" : "badge-ok")">@ActiveCount aktif</span>
+    </div>
+
+    @if (Alarms.Count == 0)
+    {
+        <p class="muted">Alarm kaydı yok.</p>
+    }
+    else
+    {
+        <ul class="alarm-list">
+            @foreach (var alarm in Alarms)
+            {
+                <li class="alarm-item @(alarm.Severity == "Critical" ? "crit" : "warn") @(alarm.IsActive ? "" : "resolved")">
+                    <div>
+                        <div class="alarm-msg">@alarm.Message</div>
+                        <div class="alarm-meta">
+                            @alarm.TriggeredAt.ToString("HH:mm:ss")
+                            @if (alarm.IsActive)
+                            {
+                                <span>· aktif</span>
+                            }
+                            else
+                            {
+                                <span>· çözüldü @(alarm.ResolvedAt?.ToString("HH:mm:ss"))</span>
+                            }
+                            @if (alarm.AcknowledgedBy is not null)
+                            {
+                                <span>· onay: @alarm.AcknowledgedBy</span>
+                            }
+                        </div>
+                    </div>
+                    @if (alarm.IsActive && alarm.AcknowledgedAt is null)
+                    {
+                        <button class="btn-small" @onclick="() => OnAcknowledge.InvokeAsync(alarm.Id)">Onayla</button>
+                    }
+                </li>
+            }
+        </ul>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<AlarmDto> Alarms { get; set; } = [];
+    [Parameter] public EventCallback<int> OnAcknowledge { get; set; }
+
+    private int ActiveCount => Alarms.Count(a => a.IsActive);
+}

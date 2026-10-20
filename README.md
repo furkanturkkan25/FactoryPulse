@@ -4,15 +4,17 @@ Bir dolum hattını simüle eden; makine verilerini toplayan, alarm üreten ve k
 
 > Oskon tarzı endüstriyel yazılım projeleri için portföy projesi: PLC/SCADA mantığı + C#/.NET + SQL + alarm yönetimi.
 
-## Şu an ne çalışıyor? (Faz 0 + 1 + 2)
+## Şu an ne çalışıyor? (Faz 0 + 1 + 2 + 3)
 
-- ✅ Katmanlı çözüm: `Core` / `Simulator` / `Collector` / `Infrastructure` / `Api`
+- ✅ Katmanlı çözüm: `Core` / `Simulator` / `Collector` / `Infrastructure` / `Api` / `Web`
 - ✅ Dolum hattı simülatörü: sıcaklık, basınç, hız, titreşim, üretim/fire adedi, motor durumu
 - ✅ 60 saniyelik tekrarlayan senaryo: normal → aşırı ısınma (alarm) → motor arızası → toparlanma
 - ✅ Eşik bazlı alarm motoru (warning/critical, raise/clear takibi)
 - ✅ İki kayıt hedefi: CSV (`--sink csv`) ve **SQL / EF Core** (`--sink db`)
 - ✅ **ASP.NET Core Web API**: makineler, anlık değerler, okumalar, alarmlar (onay/çöz), ürünler, iş emirleri, özet istatistik
 - ✅ Alarm yaşam döngüsü: `TriggeredAt → AcknowledgedAt/By → ResolvedAt`
+- ✅ **SignalR canlı yayın**: API her saniye son değerleri + aktif alarmları hub'dan basar (`/hubs/factory`)
+- ✅ **Blazor dashboard**: canlı durum hapı (RUNNING/WARNING/FAULT), KPI kartları, SVG trend grafiği (eşik çizgili), alarm paneli (onayla), iş emri paneli (başlat/bitir)
 
 ## Çalıştırma
 
@@ -22,10 +24,14 @@ Gereksinim: .NET 10 SDK
 # 1) Veriyi SQL'e yaz (SQLite yerelde, SQL Server bkz. aşağı)
 dotnet run --project src/FactoryPulse.Collector -- --sink db --seconds 60
 
-# 2) API'yi başlat
+# 2) API'yi başlat (REST + SignalR hub)
 dotnet run --project src/FactoryPulse.Api
 #    http://localhost:5247  (veya ASPNETCORE_URLS ile belirlediğin port)
-#    OpenAPI: /openapi/v1.json
+#    OpenAPI: /openapi/v1.json · Hub: /hubs/factory
+
+# 3) Dashboard (ayrı terminal)
+dotnet run --project src/FactoryPulse.Web
+#    appsettings.json > ApiBaseUrl API adresiyle aynı olmalı (varsayılan http://127.0.0.1:5080)
 
 # CSV modu (Faz 1 davranışı)
 dotnet run --project src/FactoryPulse.Collector -- --seconds 30
@@ -80,16 +86,18 @@ Simulator (ITagReader) ──► Collector ──► AlarmEvaluator
                                                       └► EfReadingSink  (Faz 2, EF Core)
                                                                 │
 API (ASP.NET Core) ◄── FactoryPulseDbContext (SQLite / SQL Server)
+   │  LiveBroadcastService: DB'den 1 sn'de bir okur
+   └──► SignalR Hub (/hubs/factory) ──► Blazor Dashboard (canlı KPI + trend + alarmlar)
 ```
 
 ## Yol Haritası
 
 - ✅ **Faz 0–1:** İskelet, simülatör, Collector, alarm motoru, CSV
 - ✅ **Faz 2:** EF Core veri katmanı, SQL sink, Web API
-- ⏭ **Faz 3:** Blazor dashboard + SignalR canlı ekran, trend grafikleri
-- **Faz 4:** OEE hesaplama, duruş nedenleri, raporlama
+- ✅ **Faz 3:** Blazor dashboard + SignalR canlı ekran, trend grafikleri
+- ⏭ **Faz 4:** OEE hesaplama, duruş nedenleri, raporlama
 - **Faz 5:** JWT + rol bazlı yetki, Excel rapor
 
 ## Teknolojiler
 
-C# / .NET 10 · ASP.NET Core Minimal API · EF Core 10 (SQLite / SQL Server) · Katmanlı mimari · Arayüz tabanlı veri kaynağı soyutlaması (OPC UA'ya hazır)
+C# / .NET 10 · ASP.NET Core Minimal API · Blazor Server · SignalR · EF Core 10 (SQLite / SQL Server) · Katmanlı mimari · Arayüz tabanlı veri kaynağı soyutlaması (OPC UA'ya hazır)

@@ -1,0 +1,56 @@
+@using FactoryPulse.Web.Services
+
+<div class="trend-wrap">
+    @if (Points.Count < 2)
+    {
+        <p class="muted">Grafik için yeterli veri yok — Collector çalışıyor mu?</p>
+    }
+    else
+    {
+        <svg viewBox="0 0 720 220" class="trend-svg" preserveAspectRatio="none" role="img" aria-label="@Title trend grafiği">
+            @* threshold line *@
+            @if (Threshold is not null)
+            {
+                <line x1="@Pad" y1="@YFor(Threshold.Value)" x2="@(W - Pad)" y2="@YFor(Threshold.Value)"
+                      class="trend-threshold" />
+            }
+            <polyline points="@Polyline" class="trend-line" />
+            <circle cx="@LastX" cy="@LastY" r="4" class="trend-dot" />
+        </svg>
+        <div class="trend-meta">
+            <span>@Title</span>
+            <span>min @Min.ToString("F1") · max @Max.ToString("F1") · son <strong>@Last.ToString("F1") @Unit</strong></span>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<ReadingDto> Points { get; set; } = [];
+    [Parameter] public string Title { get; set; } = "";
+    [Parameter] public string Unit { get; set; } = "";
+    [Parameter] public double? Threshold { get; set; }
+
+    private const int W = 720;
+    private const int H = 220;
+    private const int Pad = 8;
+
+    private double Min => Points.Count == 0 ? 0 : Points.Min(p => p.Value);
+    private double Max => Points.Count == 0 ? 1 : Points.Max(p => p.Value);
+    private double Last => Points.Count == 0 ? 0 : Points[^1].Value;
+
+    private double Range => Math.Max(Max - Min, 0.0001);
+    private double PaddedMin => Min - Range * 0.15;
+    private double PaddedMax => Max + Range * 0.15;
+
+    private double YFor(double value) =>
+        H - Pad - (value - PaddedMin) / (PaddedMax - PaddedMin) * (H - 2 * Pad);
+
+    private double XFor(int index) =>
+        Points.Count <= 1 ? Pad : Pad + index * (W - 2.0 * Pad) / (Points.Count - 1);
+
+    private double LastX => XFor(Points.Count - 1);
+    private double LastY => YFor(Last);
+
+    private string Polyline => string.Join(" ",
+        Points.Select((p, i) => $"{XFor(i):F1},{YFor(p.Value):F1}"));
+}

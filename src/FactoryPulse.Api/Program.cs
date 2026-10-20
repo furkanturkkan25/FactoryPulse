@@ -1,4 +1,5 @@
 using FactoryPulse.Api.Endpoints;
+using FactoryPulse.Api.Hubs;
 using FactoryPulse.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -48,6 +49,8 @@ builder.Services.AddDbContext<FactoryPulseDbContext>(options =>
 builder.Services.AddCors(options =>
     options.AddDefaultPolicy(policy => policy.AllowAnyOrigin().AllowAnyMethod().AllowAnyHeader()));
 builder.Services.AddOpenApi();
+builder.Services.AddSignalR();
+builder.Services.AddHostedService<LiveBroadcastService>();
 
 var app = builder.Build();
 
@@ -60,6 +63,7 @@ using (var scope = app.Services.CreateScope())
 
 app.UseCors();
 app.MapOpenApi(); // /openapi/v1.json
+app.MapHub<FactoryHub>("/hubs/factory");
 app.MapFactoryPulseEndpoints();
 
 app.Run();
