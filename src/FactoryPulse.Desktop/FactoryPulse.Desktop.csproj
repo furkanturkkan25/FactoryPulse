@@ -16,6 +16,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <AvaloniaResource Include="Assets\AppIcon.png" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\FactoryPulse.Core\FactoryPulse.Core.csproj" />
     <ProjectReference Include="..\FactoryPulse.Infrastructure\FactoryPulse.Infrastructure.csproj" />
     <ProjectReference Include="..\FactoryPulse.Simulator\FactoryPulse.Simulator.csproj" />
